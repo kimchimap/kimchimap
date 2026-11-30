@@ -7,12 +7,7 @@ import type { components } from "../api/generated";
 import { LikeToggle } from "../like/LikeToggle";
 import { RestaurantContact } from "./RestaurantContact";
 import { usages, classifications } from "../report/api";
-const evidenceNames: Record<string, string> = {
-  SIGNBOARD_OBSERVATION: "원산지 표시판 관찰",
-  ASSOCIATION_DESIGNATION: "협회 지정",
-  USER_SUBMISSION: "이용자 제출 자료",
-  SUPPLY_VERIFICATION: "납품 원산지 검증 자료",
-};
+import { evidenceNames } from "../origin/evidence";
 const statuses: Record<string, string> = {
   CURRENT: "현재 공개 정보",
   DISPUTED: "상충 정보 · 검토 필요",

@@ -201,3 +201,44 @@ it("지도에서 선택한 위치를 신규 제보 경로로 전달한다", asyn
     screen.queryByRole("link", { name: "이 위치 제보하기" }),
   ).not.toBeInTheDocument();
 });
+
+it("재료를 바꿔도 근거와 관찰일을 유지하며 각각 해제할 수 있다", async () => {
+  vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
+  show();
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("관찰일"), "30");
+  await user.selectOptions(
+    screen.getByLabelText("근거 종류"),
+    "SIGNBOARD_OBSERVATION",
+  );
+  await user.click(screen.getByRole("button", { name: "국산 고춧가루" }));
+  await waitFor(() =>
+    expect(searchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        groups: [
+          {
+            ingredients: [
+              expect.objectContaining({
+                ingredientId: "00000000-0000-4000-8000-000000000002",
+              }),
+            ],
+          },
+        ],
+        maxAgeDays: 30,
+        evidenceKinds: ["SIGNBOARD_OBSERVATION"],
+      }),
+      expect.any(AbortSignal),
+    ),
+  );
+  await user.selectOptions(screen.getByLabelText("관찰일"), "");
+  await user.selectOptions(screen.getByLabelText("근거 종류"), "");
+  await waitFor(() =>
+    expect(searchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ evidenceKinds: [] }),
+      expect.any(AbortSignal),
+    ),
+  );
+  expect(vi.mocked(searchRestaurants).mock.lastCall?.[0]).not.toHaveProperty(
+    "maxAgeDays",
+  );
+});

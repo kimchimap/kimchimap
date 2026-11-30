@@ -64,7 +64,7 @@
     "acceptance": "PKCE/state/nonce/JWT·Redis 원자 회전·재사용·즉시 폐기·CSRF",
     "serviceStatus": "PARTIAL_OR_EXTERNAL_PENDING",
     "evidence": "docs/validation.md",
-    "remaining": "실제 카카오 사용자 동의·코드 교환은 미확인. 통제 공급자 검증과 실제 인가 진입은 확인."
+    "remaining": "실제 외부 계정의 로그아웃·탈퇴 검증은 별도. 실제 카카오 로그인 및 로컬 회원·세션 생성은 2026-11-12 확인."
   },
   {
     "id": "R09",
