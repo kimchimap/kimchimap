@@ -472,3 +472,9 @@
   background: #a92e25;
   color: white;
 }
+.kimchi-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
