@@ -242,3 +242,51 @@ it("재료를 바꿔도 근거와 관찰일을 유지하며 각각 해제할 수
     "maxAgeDays",
   );
 });
+
+it("지도 영역을 얻기 전에는 기본 반경을 사용하고 반경 모드 선택은 보존한다", async () => {
+  vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
+  show();
+  const user = userEvent.setup();
+  const mode = screen.getByLabelText("검색 범위");
+  await user.selectOptions(mode, "radius");
+  await user.selectOptions(screen.getByLabelText("반경"), "50000");
+  await user.selectOptions(mode, "bounds");
+  await user.selectOptions(screen.getByLabelText("기본 지역 선택"), "부산");
+  await waitFor(() =>
+    expect(searchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        radiusMeters: 3000,
+        center: { latitude: 35.1796, longitude: 129.0756 },
+      }),
+      expect.any(AbortSignal),
+    ),
+  );
+  await user.selectOptions(mode, "radius");
+  expect(screen.getByLabelText("반경")).toHaveValue("50000");
+  await waitFor(() =>
+    expect(searchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ radiusMeters: 50000 }),
+      expect.any(AbortSignal),
+    ),
+  );
+});
+
+it("다른 지역으로 이동하면 이전 업소 상세와 제보 위치를 해제한다", async () => {
+  vi.mocked(searchRestaurants).mockResolvedValue({
+    items: [{ id: "test-old", name: "가상 테스트 가게" }],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: /가상 테스트 가게/ }),
+  );
+  await user.selectOptions(screen.getByLabelText("기본 지역 선택"), "부산");
+  expect(
+    screen.queryByRole("heading", { name: /테스트 상세/ }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "테스트 위치 선택" }));
+  await user.selectOptions(screen.getByLabelText("기본 지역 선택"), "제주");
+  expect(
+    screen.queryByRole("link", { name: "이 위치 제보하기" }),
+  ).not.toBeInTheDocument();
+});

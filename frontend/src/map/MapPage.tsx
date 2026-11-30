@@ -17,11 +17,13 @@ import {
   type Filters,
   type SearchRequest,
 } from "./types";
+const defaultRadiusMeters = 3000;
+
 export function MapPage() {
   const [center, setCenter] = useState(initialCenter);
   const [bounds, setBounds] = useState<Bounds>();
   const [mode, setMode] = useState<"bounds" | "radius">("bounds");
-  const [radius, setRadius] = useState(3000);
+  const [radius, setRadius] = useState(defaultRadiusMeters);
   const [filters, setFilters] = useState<Filters>(defaultKimchiFilters);
   const [pickedLocation, setPickedLocation] = useState<Center>();
   const [selected, setSelected] = useState("");
@@ -55,7 +57,10 @@ export function MapPage() {
       ...filters,
       ...(mode === "bounds" && bounds
         ? { bounds }
-        : { center, radiusMeters: radius }),
+        : {
+            center,
+            radiusMeters: mode === "radius" ? radius : defaultRadiusMeters,
+          }),
       limit: 50,
     }),
     [filters, mode, bounds, center, radius],
@@ -88,6 +93,9 @@ export function MapPage() {
     generation.current++;
     setLocating(false);
     setLocationNotice("");
+    returnTarget.current = "";
+    setSelected("");
+    setPickedLocation(undefined);
     setCenter({ ...next });
     setBounds(undefined);
   }
@@ -183,7 +191,10 @@ export function MapPage() {
         )}
         <Link to="/likes">좋아요</Link>
         {!bounds && mode === "bounds" && (
-          <span>지도 사용 전에는 선택 지역 중심 3km를 조회합니다.</span>
+          <span>
+            지도 사용 전에는 선택 지역 중심 {defaultRadiusMeters / 1000}km를
+            조회합니다.
+          </span>
         )}
         <span className="connection" role="status">
           {status.isPending
