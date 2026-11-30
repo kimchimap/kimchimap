@@ -58,6 +58,14 @@ export function DataGuidePage() {
           외부 원산지 초기 데이터는 확보하지 못했습니다. 제보의 인증 날짜는
           관리자 승인일이며 외부 자료의 지정일·수집일과 구분합니다.
         </p>
+        <p>
+          <a
+            href="https://kimchivoucher.org/certified-store/search"
+            referrerPolicy="no-referrer"
+          >
+            대한민국김치협회에서 지정업소 조회
+          </a>
+        </p>
       </section>
       <section>
         <h2>위치와 사진</h2>
