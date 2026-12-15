@@ -138,6 +138,15 @@
     "acceptance": "전 범위 수용 기준·명령 결과·외부 차단·다음 재개점·9항목 보고",
     "serviceStatus": "PARTIAL_OR_EXTERNAL_PENDING",
     "evidence": "docs/validation.md",
-    "remaining": "외부 원산지 초기 데이터·실사용 수집기 미확보, 운영 배포 제외."
+    "remaining": "외부 원산지 초기 데이터·실사용 수집기 미확보."
+  },
+  {
+    "id": "R18",
+    "title": "운영 배포·알림",
+    "document": "docs/deployment.md",
+    "acceptance": "바뀐 서비스만 검사·이미지·재배포, 실패 시 되돌리기, 이미지 최근 N개 보존, 가입·탈퇴·오류·배포 결과 Discord 알림, workflow 정책 검사",
+    "serviceStatus": "PARTIAL_OR_EXTERNAL_PENDING",
+    "evidence": "docs/validation.md",
+    "remaining": "실제 서버 첫 배포, 실제 GitHub Actions 실행, 실제 Discord 전송, 도메인·인증서, 백업은 미검증."
   }
 ]

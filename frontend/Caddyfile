@@ -1,0 +1,50 @@
+# 정적 화면을 서빙하고 같은 사이트의 /api 를 백엔드로 넘긴다.
+# SITE_ADDRESS 가 도메인이면 HTTPS 인증서를 자동으로 받고, http:// 로 시작하면 인증서 없이 연다.
+{
+	admin off
+	# 루트가 아닌 사용자로 실행하므로 컨테이너 안에서는 높은 포트를 쓰고 바깥 80/443 에 연결한다.
+	http_port 8080
+	https_port 8443
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=()"
+		-Server
+	}
+
+	# 요청 주소에는 인가 코드가 실릴 수 있으므로 접근 로그를 남기지 않는다.
+	@api path /api/*
+	handle @api {
+		request_body {
+			max_size 12MB
+		}
+		# 클라이언트가 보낸 X-Forwarded-* 는 버리고 프록시가 직접 확인한 값만 전달한다(Caddy 기본 동작).
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		# 카카오 지도 SDK·타일에 필요한 출처만 허용한다.
+		header Content-Security-Policy "default-src 'self'; script-src 'self' https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.daumcdn.net https://*.kakaocdn.net; font-src 'self' data:; connect-src 'self' https://dapi.kakao.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# 컨테이너 안에서만 쓰는 상태 확인용 주소.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	root * /srv
+	file_server
+}

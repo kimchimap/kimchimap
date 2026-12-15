@@ -13,6 +13,7 @@ import sys
 
 from policy import PROTECTED, branch_name, message, pr, push_refs
 from runtime import configure, install, local_directory
+import workflow_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,7 +67,7 @@ def lint_harness():
     for path in files():
         rel = path.relative_to(ROOT).as_posix()
         if rel.startswith('.github/workflows/'):
-            raise ValueError('CI/CD workflow 생성은 범위 밖입니다.')
+            workflow_policy.require(rel[len('.github/workflows/'):], path.read_text())
         if path.suffix == '.py':
             ast.parse(path.read_text(), filename=rel)
         if path.suffix == '.json':
@@ -77,8 +78,9 @@ def lint_harness():
                     continue
                 if not (path.parent / target.split('#')[0]).exists():
                     raise ValueError('문서 링크 없음: ' + rel + ' → ' + target)
-    for path in ROOT.glob('.github/workflows/*'):
-        raise ValueError('workflow 금지: ' + path.name)
+    for path in ROOT.glob('.github/workflows/**/*'):
+        if path.is_file():
+            workflow_policy.require(path.relative_to(ROOT / '.github/workflows').as_posix(), path.read_text())
     required = ['AGENTS.md', 'frontend/AGENTS.md', 'backend/AGENTS.md', 'docs/testing.md', 'docs/requirements.json', 'pnpm-lock.yaml']
     for path in required:
         if not (ROOT / path).is_file():
@@ -96,12 +98,14 @@ def lint_harness():
 def staged_check():
     for name in git('diff', '--cached', '--name-only', '--diff-filter=ACM').splitlines():
         path = Path(name)
-        if (path.name.startswith('.env') and path.name != '.env.example') or path.suffix in {'.pem', '.key'} or name.startswith(('.local/', '.github/workflows/')):
+        if (path.name.startswith('.env') and path.name != '.env.example') or path.suffix in {'.pem', '.key'} or name.startswith('.local/'):
             raise ValueError('비밀값·금지 파일을 커밋할 수 없습니다: ' + name)
         result = subprocess.run(['git', 'show', ':' + name], cwd=ROOT, capture_output=True)
         if result.returncode:
             raise ValueError('staged 파일을 읽지 못했습니다: ' + name)
-        if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}', result.stdout):
+        if name.startswith('.github/workflows/'):
+            workflow_policy.require(name[len('.github/workflows/'):], result.stdout.decode())
+        if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|discord(?:app)?\.com/api/webhooks/[0-9]{5,}/[A-Za-z0-9_-]{20,}', result.stdout):
             raise ValueError('비밀값 의심 내용 발견: ' + name)
 
 
