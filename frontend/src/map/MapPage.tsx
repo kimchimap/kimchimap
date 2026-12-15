@@ -9,7 +9,8 @@ import { RestaurantDetail } from "../restaurant/RestaurantDetail";
 import { MapCanvas } from "./MapCanvas";
 import { RegionSearch } from "./RegionSearch";
 import { OriginFilters } from "./OriginFilters";
-import { defaultKimchiFilters } from "./kimchi-filters";
+import { defaultKimchiFilters, domesticIngredients } from "./kimchi-filters";
+import { MatchedBoard } from "../origin/OriginBoard";
 import {
   initialCenter,
   type Bounds,
@@ -17,7 +18,14 @@ import {
   type Filters,
   type SearchRequest,
 } from "./types";
+import { Skeleton, SkeletonWord } from "../ui/Skeleton";
 const defaultRadiusMeters = 3000;
+function distanceText(meters?: number) {
+  if (meters == null) return "거리 미상";
+  return meters < 1000
+    ? `${Math.round(meters)}m`
+    : `${(meters / 1000).toFixed(1)}km`;
+}
 
 export function MapPage() {
   const [center, setCenter] = useState(initialCenter);
@@ -36,6 +44,13 @@ export function MapPage() {
   const returnTarget = useRef("");
   const dragStart = useRef(0);
   const dragged = useRef(false);
+  const sheet = useRef<HTMLElement>(null);
+  function dragSheet(distance: number | null) {
+    const element = sheet.current;
+    if (!element) return;
+    element.toggleAttribute("data-dragging", distance !== null);
+    element.style.setProperty("--drag", `${distance ?? 0}px`);
+  }
   useEffect(
     () => () => {
       generation.current++;
@@ -102,7 +117,7 @@ export function MapPage() {
   function locate() {
     if (!navigator.geolocation) {
       setLocationNotice(
-        "이 브라우저에서 현재 위치를 확인할 수 없습니다. 지역을 선택해 주세요.",
+        "이 브라우저에서는 현재 위치를 확인할 수 없어요. 지역을 골라 주세요.",
       );
       return;
     }
@@ -123,10 +138,10 @@ export function MapPage() {
         setLocating(false);
         setLocationNotice(
           error.code === 1
-            ? "위치 권한이 거부되었습니다. 지역 선택이나 지도 이동으로 이용해 주세요."
+            ? "위치 권한이 꺼져 있어요. 지역을 고르거나 지도를 움직여 찾아보세요."
             : error.code === 3
-              ? "위치 확인 시간이 초과되었습니다. 다시 시도하거나 지역을 선택해 주세요."
-              : "현재 위치를 확인하지 못했습니다. 지역을 선택해 주세요.",
+              ? "위치를 찾는 데 시간이 너무 오래 걸려요. 다시 시도하거나 지역을 골라 주세요."
+              : "현재 위치를 확인하지 못했어요. 지역을 골라 주세요.",
         );
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
@@ -141,93 +156,74 @@ export function MapPage() {
     setSelected("");
   }
   return (
-    <main id="main-content" className="map-page">
-      <div className="map-heading">
-        <div>
-          <p className="eyebrow">원산지를 알고 고르는 한 끼</p>
-          <h1>우리 동네 김치, 어디에서 왔을까요?</h1>
+    <main
+      id="main-content"
+      className={`map-page ${selected ? "has-selection" : ""}`}
+    >
+      <h1 className="sr-only">우리 동네 김치 지도</h1>
+      <div className="map-controls">
+        <div className="search-toolbar">
+          <RegionSearch onSelect={moveTo} />
+          <button onClick={locate} disabled={locating}>
+            {locating ? "위치 확인 중…" : "내 주변 찾기"}
+          </button>
         </div>
-        <Link to="/about/data">정보 확인 기준</Link>
-      </div>
-      <div className="search-toolbar">
-        <RegionSearch onSelect={moveTo} />
-        <button onClick={locate} disabled={locating}>
-          {locating ? "위치 확인 중…" : "내 주변 찾기"}
-        </button>
         <OriginFilters
           value={filters}
           onApply={(value) => {
             setFilters(value);
             setSelected("");
           }}
-        />
-      </div>
-      <div className="search-range">
-        <label>
-          검색 범위
-          <select
-            value={mode}
-            onChange={(event) =>
-              setMode(event.target.value as "bounds" | "radius")
-            }
-          >
-            <option value="bounds">현재 지도 영역</option>
-            <option value="radius">선택 지역 중심 반경</option>
-          </select>
-        </label>
-        {mode === "radius" && (
+        >
           <label>
-            반경
+            검색 범위
             <select
-              value={radius}
-              onChange={(event) => setRadius(Number(event.target.value))}
+              value={mode}
+              onChange={(event) =>
+                setMode(event.target.value as "bounds" | "radius")
+              }
             >
-              <option value={1000}>1km</option>
-              <option value={3000}>3km</option>
-              <option value={10000}>10km</option>
-              <option value={50000}>50km</option>
+              <option value="bounds">현재 지도 영역</option>
+              <option value="radius">선택 지역 중심 반경</option>
             </select>
           </label>
-        )}
-        <Link to="/likes">좋아요</Link>
-        {!bounds && mode === "bounds" && (
-          <span>
-            지도 사용 전에는 선택 지역 중심 {defaultRadiusMeters / 1000}km를
-            조회합니다.
-          </span>
-        )}
-        <span className="connection" role="status">
-          {status.isPending
-            ? "서버 연결을 확인하고 있습니다."
-            : status.isError
-              ? "서버 연결을 확인하지 못했습니다."
-              : "서버가 정상적으로 연결되었습니다."}
-          {status.isError && (
-            <button onClick={() => void status.refetch()}>다시 시도</button>
+          {mode === "radius" && (
+            <label>
+              반경
+              <select
+                value={radius}
+                onChange={(event) => setRadius(Number(event.target.value))}
+              >
+                <option value={1000}>1km</option>
+                <option value={3000}>3km</option>
+                <option value={10000}>10km</option>
+                <option value={50000}>50km</option>
+              </select>
+            </label>
           )}
-        </span>
-      </div>
-      {locationNotice && (
-        <p role="status" className="location-notice">
-          {locationNotice}
-        </p>
-      )}
-      {pickedLocation && (
-        <section aria-label="제보할 위치" className="location-notice">
-          <p>
-            선택한 위치의 가게를 제보합니다. 주소와 표시판 사진은 다음 화면에서
-            확인해 주세요.
+        </OriginFilters>
+        {locationNotice && (
+          <p role="status" className="location-notice">
+            {locationNotice}
           </p>
-          <Link
-            to={`/reports/new?latitude=${pickedLocation.latitude}&longitude=${pickedLocation.longitude}`}
-          >
-            이 위치 제보하기
-          </Link>
-          <button onClick={() => setPickedLocation(undefined)}>
-            위치 선택 취소
-          </button>
-        </section>
-      )}
+        )}
+        {pickedLocation && (
+          <section aria-label="제보할 위치" className="location-notice">
+            <p>
+              이 위치에 있는 가게를 제보할까요? 주소와 표시판 사진은 다음
+              화면에서 넣을 수 있어요.
+            </p>
+            <Link
+              to={`/reports/new?latitude=${pickedLocation.latitude}&longitude=${pickedLocation.longitude}`}
+            >
+              이 위치 제보하기
+            </Link>
+            <button onClick={() => setPickedLocation(undefined)}>
+              위치 선택 취소
+            </button>
+          </section>
+        )}
+      </div>
       <div className={`map-workspace ${expanded ? "sheet-expanded" : ""}`}>
         <MapCanvas
           center={center}
@@ -247,8 +243,9 @@ export function MapPage() {
           pickedLocation={pickedLocation}
         />
         <section
+          ref={sheet}
           className="results-sheet"
-          aria-label={selected ? "선택한 업소 상세" : "업소 검색 결과"}
+          aria-label={selected ? "선택한 가게 상세" : "가게 검색 결과"}
         >
           <button
             className="sheet-handle"
@@ -258,7 +255,13 @@ export function MapPage() {
               dragged.current = false;
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                dragSheet(event.clientY - dragStart.current);
+            }}
+            onPointerCancel={() => dragSheet(null)}
             onPointerUp={(event) => {
+              dragSheet(null);
               const delta = event.clientY - dragStart.current;
               if (Math.abs(delta) > 30) {
                 dragged.current = true;
@@ -270,13 +273,18 @@ export function MapPage() {
               dragged.current = false;
             }}
           >
-            {expanded ? "목록·상세 접기" : "목록·상세 펼치기"}
+            <span className="sr-only">
+              {expanded ? "목록·상세 접기" : "목록·상세 펼치기"}
+            </span>
           </button>
-          <div className="sheet-content">
+          <div
+            key={selected ? "detail" : "list"}
+            className={`sheet-content ${selected ? "enter-detail" : "enter-list"}`}
+          >
             {selected ? (
               <>
                 <button ref={closeButton} onClick={close}>
-                  상세 닫기 · 목록으로
+                  목록으로 돌아가기
                 </button>
                 <RestaurantDetail id={selected} />
               </>
@@ -284,7 +292,12 @@ export function MapPage() {
               <>
                 <div className="section-heading">
                   <h2 ref={listHeading} tabIndex={-1}>
-                    주변 업소 <span>{items.length}개 표시</span>
+                    주변 가게{" "}
+                    {results.isPending ? (
+                      <SkeletonWord />
+                    ) : (
+                      <span>{items.length}곳</span>
+                    )}
                   </h2>
                   <button
                     onClick={() => void results.refetch()}
@@ -293,83 +306,106 @@ export function MapPage() {
                     다시 검색
                   </button>
                 </div>
-                <p className="data-notice">
-                  원산지 정보는 제보·검수 근거에 따라 제공합니다. 정보가 없다는
-                  것은 수입산이라는 뜻이 아닙니다.
+                <p
+                  className={
+                    status.isError ? "connection" : "connection sr-only"
+                  }
+                  role="status"
+                >
+                  {status.isPending
+                    ? "서버 연결을 확인하고 있어요."
+                    : status.isError
+                      ? "서버에 연결하지 못했어요."
+                      : "서버에 연결됐어요."}
+                  {status.isError && (
+                    <button onClick={() => void status.refetch()}>
+                      다시 시도
+                    </button>
+                  )}
                 </p>
+                {!bounds && mode === "bounds" && (
+                  <p className="search-scope">
+                    선택 지역 중심 {defaultRadiusMeters / 1000}km 안의 가게를
+                    보여드려요.
+                  </p>
+                )}
                 {results.isPending ? (
-                  <p role="status">조건에 맞는 업소를 찾고 있습니다.</p>
+                  <Skeleton
+                    shape="cards"
+                    label="조건에 맞는 가게를 찾고 있어요."
+                  />
                 ) : results.isError ? (
                   <div role="alert">
                     <p>
                       {results.error instanceof ApiError &&
                       results.error.status === 429
-                        ? "검색 요청이 많습니다. 잠시 후 다시 검색해 주세요."
-                        : "검색 결과를 불러오지 못했습니다. 다시 검색해 주세요."}
+                        ? "검색이 몰리고 있어요. 잠시 후 다시 검색해 주세요."
+                        : "가게를 불러오지 못했어요. 다시 검색해 주세요."}
                     </p>
                   </div>
                 ) : (
                   <>
                     {last?.zoomRequired && (
                       <p role="status">
-                        검색 영역이 넓습니다. 지도를 확대하거나 반경을 줄여
+                        찾는 범위가 너무 넓어요. 지도를 확대하거나 반경을 줄여
                         주세요.
                       </p>
                     )}
                     {!items.length && !last?.zoomRequired && (
                       <div className="empty-message">
-                        <h3>조건에 맞는 업소가 없습니다</h3>
+                        <h3>조건에 맞는 가게가 없어요</h3>
                         <p>
-                          지역을 옮기거나 원산지 조건을 바꿔 보세요. 아직
-                          확인되지 않은 업소는 조건에 포함되지 않습니다.
+                          다른 지역으로 옮기거나 원산지 조건을 바꿔 보세요. 아직
+                          확인하지 못한 가게는 나오지 않아요.
                         </p>
                       </div>
                     )}
                     {(last?.truncated || last?.nextCursor) && (
                       <p className="data-notice">
-                        일부 결과만 표시합니다. 지도와 목록은 표시된 업소에 같은
-                        조건을 적용합니다.
+                        일부만 먼저 보여드려요. 지도와 목록에는 같은 가게가
+                        나와요.
                       </p>
                     )}
                     {last?.notice && <p>{last.notice}</p>}
                     <ol className="restaurant-results">
-                      {items.map((item, index) => (
+                      {items.map((item) => (
                         <li key={item.id}>
                           <button
                             id={`restaurant-result-${item.id}`}
                             onClick={() => item.id && select(item.id)}
                           >
-                            <span className="result-number">{index + 1}</span>
-                            <span>
+                            <span className="result-head">
                               <strong>{item.name}</strong>
-                              <small>{item.address}</small>
-                              <small>
-                                검색 중심에서{" "}
-                                {item.distanceMeters != null
-                                  ? item.distanceMeters < 1000
-                                    ? `${Math.round(item.distanceMeters)}m`
-                                    : `${(item.distanceMeters / 1000).toFixed(1)}km`
-                                  : "거리 미상"}
-                              </small>
-                              {item.matchedScopes?.length ? (
-                                item.matchedScopes.map((scope) => (
-                                  <span
-                                    className="matched-scope"
-                                    key={`${scope.groupIndex}-${scope.id}`}
-                                  >
-                                    조건 일치: {scope.name} ·{" "}
-                                    {usages[scope.usage ?? ""] ?? "용도 미확인"}
-                                  </span>
-                                ))
-                              ) : (
-                                <small>원산지는 상세에서 확인해 주세요</small>
-                              )}
+                              <span>{distanceText(item.distanceMeters)}</span>
                             </span>
-                            <span aria-hidden="true">›</span>
+                            <small>{item.address}</small>
+                            {item.matchedScopes?.length ? (
+                              item.matchedScopes.map((scope) => (
+                                <MatchedBoard
+                                  key={`${scope.groupIndex}-${scope.id}`}
+                                  name={scope.name ?? "품목 이름 없음"}
+                                  usage={
+                                    usages[scope.usage ?? ""] ?? "용도 미확인"
+                                  }
+                                  ingredients={domesticIngredients(
+                                    filters,
+                                    scope.groupIndex,
+                                  )}
+                                />
+                              ))
+                            ) : (
+                              <small>원산지는 가게를 눌러 확인해 보세요</small>
+                            )}
                           </button>
                         </li>
                       ))}
                     </ol>
+                    {results.isFetchingNextPage && (
+                      <Skeleton
+                        shape="more-cards"
+                        label="가게를 더 불러오고 있어요."
+                      />
+                    )}
                     {results.hasNextPage && (
                       <button
                         className="load-more"
@@ -377,18 +413,25 @@ export function MapPage() {
                         onClick={() => void results.fetchNextPage()}
                       >
                         {results.isFetchingNextPage
-                          ? "더 불러오는 중…"
-                          : "업소 더 보기"}
+                          ? "더 불러오고 있어요"
+                          : "가게 더 보기"}
                       </button>
                     )}
                     {items.length >= 200 && (
                       <p>
-                        최대 200개를 표시했습니다. 지도를 확대하거나 필터를 좁혀
-                        주세요.
+                        200곳까지 보여드렸어요. 더 찾으려면 지도를 확대하거나
+                        조건을 좁혀 주세요.
                       </p>
                     )}
                   </>
                 )}
+                <div className="data-notice">
+                  <p>
+                    정보가 없다고 해서 수입산이라는 뜻은 아니에요. 원산지 정보가
+                    식품의 위생이나 안전성을 인증하는 것도 아니에요.
+                  </p>
+                  <Link to="/about/data">정보 확인 기준</Link>
+                </div>
               </>
             )}
           </div>

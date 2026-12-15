@@ -10,6 +10,7 @@ import {
 } from "../restaurant/admin-api";
 import { RestaurantCorrectionFields } from "../restaurant/RestaurantCorrectionFields";
 import { resolveReport, type Detail } from "./api";
+import { Skeleton } from "../ui/Skeleton";
 
 export function InformationReportResolutionForm({
   report,
@@ -68,7 +69,7 @@ export function InformationReportResolutionForm({
     >
       <p>
         근거를 확인한 뒤 처리 내용을 남겨 주세요. 업소 정정을 선택하면 신고
-        처리와 함께 반영합니다.
+        처리와 함께 반영해요.
       </p>
       <Link to="/admin/origins">원산지 근거 확인·정정</Link>
       <fieldset disabled={mutation.isPending}>
@@ -94,10 +95,10 @@ export function InformationReportResolutionForm({
         )}
         {editing &&
           (restaurant.isPending ? (
-            <p role="status">업소 정보를 불러오고 있습니다.</p>
+            <Skeleton shape="form" label="가게 정보를 불러오고 있어요." />
           ) : restaurant.isError || !current ? (
             <p role="alert">
-              업소 정보를 확인하지 못했습니다. 최신 내용을 다시 확인해 주세요.
+              업소 정보를 확인하지 못했어요. 최신 내용을 다시 확인해 주세요.
             </p>
           ) : (
             <RestaurantCorrectionFields value={current} onChange={setDraft} />

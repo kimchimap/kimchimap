@@ -14,6 +14,7 @@ import {
   type Report,
   type Submission,
 } from "./api";
+import { Skeleton } from "../ui/Skeleton";
 
 export function ReportForm({
   restaurantId,
@@ -110,11 +111,11 @@ export function ReportForm({
     }
   }
   if (catalogs.isPending || (!!restaurantId && restaurant.isPending))
-    return <p role="status">제보 양식을 불러오고 있습니다.</p>;
+    return <Skeleton shape="form" label="제보 양식을 불러오고 있어요." />;
   if (catalogs.isError || (!!restaurantId && restaurant.isError))
     return (
       <div role="alert">
-        업소와 식재료 정보를 불러오지 못했습니다.
+        가게와 식재료 정보를 불러오지 못했어요.
         <button
           onClick={() => {
             void catalogs.refetch();
@@ -140,7 +141,7 @@ export function ReportForm({
             선택 위치: {draft.newRestaurant.latitude},{" "}
             {draft.newRestaurant.longitude}
           </p>
-          <p>관리자가 위치와 표시판을 확인하고 승인한 뒤 지도에 등록됩니다.</p>
+          <p>관리자가 위치와 표시판을 확인하고 승인하면 지도에 올라가요.</p>
           <label htmlFor="new-restaurant-name">가게 이름</label>
           <input
             id="new-restaurant-name"
@@ -197,8 +198,8 @@ export function ReportForm({
         </>
       )}
       <p>
-        표시판에서 실제 확인한 내용만 적어 주세요. 제보 승인은 식재료 납품이나
-        위생·안전성 인증이 아닙니다.
+        표시판에서 직접 본 내용만 적어 주세요. 제보가 승인돼도 식재료 납품이나
+        위생, 안전성을 인증하는 건 아니에요.
       </p>
       <fieldset disabled={busy}>
         <legend>적용 메뉴·용도</legend>
@@ -353,8 +354,8 @@ export function ReportForm({
               setDraft({ ...draft, publicationConsent: e.target.checked })
             }
           />
-          제보 정보와 제출 권한이 있는 사진을 검수 후 국산김치맵에 공개하는 데
-          동의합니다.
+          제보 내용과 사진을 검수한 뒤 국산김치맵에 공개하는 데 동의해요. 사진은
+          제가 제출할 권한이 있어요.
         </label>
         <button type="submit">
           {busy ? "제보 저장 중…" : existing ? "보완 내용 제출" : "제보 제출"}

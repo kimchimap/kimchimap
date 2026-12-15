@@ -8,7 +8,8 @@ import {
 import { MapPage } from "./map/MapPage";
 import { DataGuidePage } from "./map/DataGuidePage";
 import { RestaurantDetailPage } from "./restaurant/RestaurantDetail";
-import { Link, Route, Routes } from "react-router";
+import brandLogo from "./ui/brand-logo.svg";
+import { Link, Route, Routes, useLocation } from "react-router";
 import { AuthNavigation } from "./auth/AuthNavigation";
 import { AuthCompletePage, LoginPage } from "./auth/LoginPage";
 import { LikesPage } from "./like/LikesPage";
@@ -28,6 +29,7 @@ import { DesignationsPage } from "./certification/DesignationsPage";
 import { MatchesPage } from "./matching/MatchesPage";
 
 export function App() {
+  const onMap = useLocation().pathname === "/";
   return (
     <>
       <a className="skip-link" href="#main-content">
@@ -35,12 +37,12 @@ export function App() {
       </a>
       <header>
         <Link to="/" className="brand">
-          <span aria-hidden="true" className="brand-mark">
-            김
-          </span>
-          국산김치맵
+          <img src={brandLogo} alt="국산김치맵" width="121" height="34" />
         </Link>
         <span className="preview-label">개발 중</span>
+        <Link to="/likes" className="header-link">
+          좋아요
+        </Link>
         <AuthNavigation />
       </header>
       <Routes>
@@ -89,15 +91,17 @@ export function App() {
           path="*"
           element={
             <main id="main-content">
-              <h1>페이지를 찾을 수 없습니다</h1>
+              <h1>페이지를 찾을 수 없어요</h1>
               <Link to="/">처음으로 돌아가기</Link>
             </main>
           }
         />
       </Routes>
-      <footer>
-        원산지 정보는 식품의 위생·안전성 인증을 의미하지 않습니다.
-      </footer>
+      {!onMap && (
+        <footer>
+          원산지 정보가 식품의 위생이나 안전성을 인증하는 건 아니에요.
+        </footer>
+      )}
     </>
   );
 }

@@ -45,7 +45,7 @@ test("통제된 회원 화면에서 좋아요와 비공개 사진 첨부를 사�
     page.getByRole("link", { name: "가상 테스트 좋아요 업소" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "좋아요 해제" }).click();
-  await expect(page.getByText(/아직 좋아요한 가게가 없습니다/)).toBeVisible();
+  await expect(page.getByText(/아직 좋아요한 가게가 없어요/)).toBeVisible();
   await page.route("**/api/v1/media", (route) => {
     expect(route.request().headers().authorization).toBe("Bearer test-access");
     expect(route.request().headers()["content-type"]).toContain(
@@ -69,7 +69,7 @@ test("통제된 회원 화면에서 좋아요와 비공개 사진 첨부를 사�
     buffer: Buffer.from("test-controlled-upload"),
   });
   await page.getByRole("button", { name: "사진 첨부" }).click();
-  await expect(page.getByRole("status")).toContainText("본인과 관리자만");
+  await expect(page.getByRole("status")).toContainText("나와 관리자만");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,

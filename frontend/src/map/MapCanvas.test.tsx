@@ -34,6 +34,9 @@ it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관
       }
     },
     LatLng: class {},
+    Size: class {},
+    Point: class {},
+    MarkerImage: class {},
     Marker: class {
       setMap = detach;
       setZIndex() {}

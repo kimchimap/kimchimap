@@ -44,10 +44,10 @@ export function PhotoUpload({
     } catch (cause) {
       setError(
         cause instanceof ApiError && cause.status === 401
-          ? "로그인이 만료되었습니다. 다시 로그인한 뒤 첨부해 주세요."
+          ? "로그인이 만료됐어요. 다시 로그인하고 첨부해 주세요."
           : cause instanceof ApiError && cause.status === 429
-            ? "업로드 요청이 많습니다. 잠시 후 다시 시도해 주세요."
-            : "사진을 첨부하지 못했습니다. 파일 형식·크기·해상도를 확인하고 다시 시도해 주세요.",
+            ? "업로드 요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요."
+            : "사진을 첨부하지 못했어요. 파일 형식과 크기, 해상도를 확인하고 다시 시도해 주세요.",
       );
     } finally {
       setBusy(false);
@@ -57,8 +57,9 @@ export function PhotoUpload({
     <section aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>원산지 표시판 사진</h2>
       <p id={`${id}-help`}>
-        JPEG·PNG, 10MB 이하, 가로·세로 8192픽셀·총 2천만 픽셀 이하의 사진을
-        첨부해 주세요. 얼굴과 개인 연락처가 보이지 않도록 촬영해 주세요.
+        10MB 이하의 JPEG나 PNG 사진을 올려 주세요. 가로세로는 각각 8192픽셀,
+        전체는 2천만 픽셀까지 가능해요. 얼굴이나 개인 연락처는 보이지 않게 찍어
+        주세요.
       </p>
       <label htmlFor={id}>사진 선택</label>
       <input
@@ -84,7 +85,7 @@ export function PhotoUpload({
       {error && <p role="alert">{error}</p>}
       {uploaded && (
         <p role="status">
-          사진을 첨부했습니다. 검수 전에는 본인과 관리자만 볼 수 있습니다.
+          사진을 첨부했어요. 검수하기 전에는 나와 관리자만 볼 수 있어요.
         </p>
       )}
     </section>

@@ -61,7 +61,7 @@ describe("제보 접근과 원산지 입력", () => {
     vi.mocked(getReports).mockResolvedValue({ items: [] });
     show();
     expect(
-      await screen.findByText("해당하는 제보가 없습니다."),
+      await screen.findByText("제보한 내용이 없어요."),
     ).toBeInTheDocument();
     await userEvent
       .setup()

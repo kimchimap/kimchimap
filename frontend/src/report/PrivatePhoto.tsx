@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "../auth/session";
+import { Skeleton } from "../ui/Skeleton";
 
 export function PrivatePhoto({ id, index }: { id: string; index: number }) {
   const [url, setUrl] = useState("");
@@ -27,7 +28,7 @@ export function PrivatePhoto({ id, index }: { id: string; index: number }) {
   }, [id]);
   return failed ? (
     <p role="alert">
-      사진 {index + 1}을 불러오지 못했습니다. 페이지를 다시 열어 주세요.
+      사진 {index + 1}을 불러오지 못했어요. 페이지를 다시 열어 주세요.
     </p>
   ) : url ? (
     <img
@@ -36,6 +37,6 @@ export function PrivatePhoto({ id, index }: { id: string; index: number }) {
       alt={`제출한 원산지 표시판 ${index + 1}`}
     />
   ) : (
-    <p role="status">사진 {index + 1}을 불러오고 있습니다.</p>
+    <Skeleton shape="photo" label={`사진 ${index + 1}을 불러오고 있어요.`} />
   );
 }

@@ -40,7 +40,7 @@ it("저장한 업소와 빈 상태를 구분해 표시한다", async () => {
   vi.mocked(getLikes).mockResolvedValue({ items: [] });
   show(<LikesPage />);
   expect(
-    await screen.findByText(/아직 좋아요한 가게가 없습니다/),
+    await screen.findByText(/아직 좋아요한 가게가 없어요/),
   ).toBeInTheDocument();
 });
 it("좋아요 변경 후 서버 상태를 다시 확인한다", async () => {
@@ -61,13 +61,33 @@ it("좋아요 변경 후 서버 상태를 다시 확인한다", async () => {
   expect(await screen.findByText("좋아요 3개")).toBeInTheDocument();
   expect(setLike).toHaveBeenCalledWith("test-restaurant", true);
 });
+it("좋아요 수를 단추 안에 천 단위로 끊어 보여 준다", async () => {
+  vi.mocked(getLikeCount).mockResolvedValue({ count: 1204 });
+  vi.mocked(getLikeStatus).mockResolvedValue({ saved: false });
+  show(<LikeToggle restaurantId="test-restaurant" />);
+  expect(await screen.findByText("좋아요 1204개")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "좋아요 추가" })).toHaveTextContent(
+    "1,204",
+  );
+});
+it("좋아요 수를 불러오지 못하면 숫자를 지어내지 않고 알린다", async () => {
+  vi.mocked(getLikeCount).mockRejectedValue(new Error("test-network"));
+  vi.mocked(getLikeStatus).mockResolvedValue({ saved: false });
+  show(<LikeToggle restaurantId="test-restaurant" />);
+  expect(
+    await screen.findByText("좋아요 수를 불러오지 못했어요."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "좋아요 추가" })).toHaveTextContent(
+    "",
+  );
+});
 it("목록 장애를 빈 결과로 표시하지 않는다", async () => {
   vi.mocked(getLikes).mockRejectedValue(new Error("test-network"));
   show(<LikesPage />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "불러오지 못했습니다",
+    "불러오지 못했어요",
   );
   expect(
-    screen.queryByText(/아직 좋아요한 가게가 없습니다/),
+    screen.queryByText(/아직 좋아요한 가게가 없어요/),
   ).not.toBeInTheDocument();
 });

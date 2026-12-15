@@ -5,6 +5,7 @@ import { MemberGate } from "../auth/MemberGate";
 import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { reportError } from "../report/api";
 import { getMatches, getMatch, reviewMatch, type MatchDetail } from "./api";
+import { Skeleton } from "../ui/Skeleton";
 export function MatchesPage() {
   return (
     <main id="main-content">
@@ -26,17 +27,17 @@ function MatchQueue() {
   return (
     <>
       <p>
-        수집 관찰본과 업소 주소·좌표·외부 식별자를 비교합니다. 이름만으로 같은
-        업소라고 판단하지 마세요. 대기 목록은 최대 50개입니다.
+        수집 관찰본과 업소 주소·좌표·외부 식별자를 비교해요. 이름만으로 같은
+        업소라고 판단하지 마세요. 대기 목록은 최대 50개예요.
       </p>
       <button onClick={() => void list.refetch()}>목록 새로고침</button>
       {list.isPending ? (
-        <p role="status">매칭 후보를 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="매칭 후보를 불러오고 있어요." />
       ) : list.isError ? (
-        <p role="alert">매칭 후보를 확인하지 못했습니다.</p>
+        <p role="alert">매칭 후보를 확인하지 못했어요.</p>
       ) : (
         <>
-          {!list.data.length && <p>검토할 매칭 후보가 없습니다.</p>}
+          {!list.data.length && <p>검토할 매칭 후보가 없어요.</p>}
           <ul>
             {list.data.map((item) => (
               <li key={`${item.sourceId}-${item.externalId}`}>
@@ -50,8 +51,8 @@ function MatchQueue() {
                   </button>
                 ) : (
                   <p>
-                    수집 관찰본이 없어 확정할 수 없습니다. 다음 허용 수집에서
-                    갱신이 필요합니다.
+                    수집 관찰본이 없어 확정할 수 없어요. 허가된 소스에서 다음에
+                    수집할 때 채워져야 해요.
                   </p>
                 )}
               </li>
@@ -75,9 +76,9 @@ function MatchView({ id }: { id: string }) {
       <h2>수집 관찰본과 지점 비교</h2>
       <button onClick={() => void detail.refetch()}>최신 관찰본 확인</button>
       {detail.isPending ? (
-        <p role="status">비교 자료를 불러오고 있습니다.</p>
+        <Skeleton shape="detail" label="비교 자료를 불러오고 있어요." />
       ) : detail.isError ? (
-        <p role="alert">비교할 관찰본을 확인하지 못했습니다.</p>
+        <p role="alert">비교할 관찰본을 확인하지 못했어요.</p>
       ) : (
         <MatchForm key={detail.data.version} data={detail.data} />
       )}
@@ -136,7 +137,7 @@ function MatchForm({ data }: { data: MatchDetail }) {
       </p>
       {data.state !== "PENDING" ? (
         <p role="status">
-          검토가 반영되었습니다.{" "}
+          검토가 반영됐어요.{" "}
           {data.restaurantId && (
             <Link to={`/restaurants/${encodeURIComponent(data.restaurantId)}`}>
               업소 확인
@@ -185,8 +186,8 @@ function MatchForm({ data }: { data: MatchDetail }) {
               별도 업소로 확인 · 수집 관찰본으로 새 업소 생성
             </label>
             <p>
-              같은 출처의 다른 식별자가 있는 기존 업소에는 연결할 수 없습니다.
-              매칭 검토일을 새 수집일이나 원산지 확인일로 바꾸지 않습니다.
+              같은 출처의 다른 식별자가 있는 기존 업소에는 연결할 수 없어요.
+              매칭 검토일을 새 수집일이나 원산지 확인일로 바꾸지 않아요.
             </p>
             <label>
               비교 근거와 결정 사유

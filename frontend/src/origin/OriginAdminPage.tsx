@@ -16,6 +16,7 @@ import {
   type Detail,
   type Group,
 } from "./admin-api";
+import { Skeleton } from "../ui/Skeleton";
 
 export function OriginAdminPage() {
   return (
@@ -42,8 +43,8 @@ function OriginQueue() {
   return (
     <>
       <p>
-        메뉴·용도와 식재료별 근거를 확인하고 잘못된 기록만 제외합니다. 새 원산지
-        내용은 사진과 함께 제보·검수하여 추가합니다.
+        메뉴·용도와 식재료별 근거를 확인하고 잘못된 기록만 제외해요. 새 원산지는
+        사진과 함께 제보하고 검수를 거쳐 추가해요.
       </p>
       <label htmlFor="origin-state">공개 판정 상태</label>
       <select
@@ -63,12 +64,12 @@ function OriginQueue() {
       </select>
       <button onClick={() => void groups.refetch()}>목록 새로고침</button>
       {groups.isPending ? (
-        <p role="status">원산지 판정을 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="원산지 판정을 불러오고 있어요." />
       ) : groups.isError ? (
-        <p role="alert">원산지 목록을 확인하지 못했습니다.</p>
+        <p role="alert">원산지 목록을 확인하지 못했어요.</p>
       ) : (
         <>
-          {!items.length && <p>해당하는 원산지 판정이 없습니다.</p>}
+          {!items.length && <p>해당하는 원산지 판정이 없어요.</p>}
           <ul>
             {items.map((group) => (
               <li key={`${group.scopeId}-${group.ingredientId}`}>
@@ -80,6 +81,9 @@ function OriginQueue() {
               </li>
             ))}
           </ul>
+          {groups.isFetchingNextPage && (
+            <Skeleton shape="more" label="더 불러오고 있어요." />
+          )}
           {groups.hasNextPage && (
             <button
               disabled={groups.isFetchingNextPage}
@@ -90,8 +94,8 @@ function OriginQueue() {
           )}
           {groups.data.pages.some((page) => page.truncated) && (
             <p>
-              조회 상한에 도달했습니다. 표시된 항목이 전체가 아닙니다. 상태별로
-              나누어 확인해 주세요.
+              한 번에 볼 수 있는 만큼만 나왔어요. 표시된 항목이 전부가 아니니
+              상태별로 나눠서 확인해 주세요.
             </p>
           )}
         </>
@@ -130,11 +134,11 @@ function OriginDetails({
       <h2>선택한 원산지 근거</h2>
       <button onClick={() => void detail.refetch()}>최신 근거 다시 확인</button>
       {detail.isPending ? (
-        <p role="status">근거를 불러오고 있습니다.</p>
+        <Skeleton shape="detail" label="근거를 불러오고 있어요." />
       ) : detail.isError ? (
         <p role="alert">
-          원산지 상세를 확인하지 못했습니다. 이력 상한 또는 네트워크 상태를
-          확인해 주세요.
+          원산지 상세를 확인하지 못했어요. 이력 상한 또는 네트워크 상태를 확인해
+          주세요.
         </p>
       ) : (
         <CorrectionForm key={detail.data.group?.version} detail={detail.data} />
@@ -189,8 +193,8 @@ function CorrectionForm({ detail }: { detail: Detail }) {
       </h3>
       <p>{originStates[detail.group?.status ?? ""]}</p>
       <p>
-        철회해도 원문과 이전 이력은 보존됩니다. 실제 납품 원산지를 인증하는
-        작업이 아닙니다.
+        철회해도 원문과 이전 이력은 보존돼요. 실제 납품 원산지를 인증하는 작업이
+        아니에요.
       </p>
       {detail.group?.restaurantId && (
         <Link
@@ -275,7 +279,7 @@ function CorrectionForm({ detail }: { detail: Detail }) {
         {error && <p role="alert">{error}</p>}
       </form>
       <h3>최근 정정 이력 · 최대 100개</h3>
-      {!detail.corrections?.length && <p>정정 이력이 없습니다.</p>}
+      {!detail.corrections?.length && <p>정정 이력이 없어요.</p>}
       <ol>
         {detail.corrections?.map((audit) => (
           <li key={audit.id}>

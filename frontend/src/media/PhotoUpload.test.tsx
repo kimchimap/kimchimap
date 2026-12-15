@@ -25,7 +25,7 @@ describe("증빙 사진 첨부", () => {
     );
     await user.click(screen.getByRole("button", { name: "사진 첨부" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "본인과 관리자만",
+      "나와 관리자만",
     );
     expect(authenticatedFetch).toHaveBeenCalledWith(
       "/api/v1/media",
@@ -56,7 +56,7 @@ describe("증빙 사진 첨부", () => {
     );
     await user.click(screen.getByRole("button", { name: "사진 첨부" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "첨부하지 못했습니다",
+      "첨부하지 못했어요",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "사진 첨부" })).toBeEnabled();

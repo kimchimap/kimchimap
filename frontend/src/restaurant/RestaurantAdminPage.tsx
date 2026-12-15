@@ -12,6 +12,7 @@ import {
   type AdminRestaurant,
 } from "./admin-api";
 import { RestaurantCorrectionFields } from "./RestaurantCorrectionFields";
+import { Skeleton } from "../ui/Skeleton";
 
 export function RestaurantAdminPage() {
   const { id = "" } = useParams();
@@ -32,21 +33,20 @@ function RestaurantEditor({ id }: { id: string }) {
     retry: false,
   });
   if (query.isPending)
-    return <p role="status">업소 정보를 불러오고 있습니다.</p>;
-  if (query.isError)
-    return <p role="alert">업소 정보를 확인하지 못했습니다.</p>;
+    return <Skeleton shape="form" label="가게 정보를 불러오고 있어요." />;
+  if (query.isError) return <p role="alert">업소 정보를 확인하지 못했어요.</p>;
   return (
     <>
       <Link to={`/restaurants/${id}`}>공개 상세 확인</Link>
       <p>
-        폐업 처리한 업소는 공개 상세에 표시되지 않습니다. 원산지 확인 날짜는
-        업소 정보 정정으로 바뀌지 않습니다.
+        폐업 처리한 업소는 공개 상세에 표시되지 않아요. 원산지 확인 날짜는 업소
+        정보 정정으로 바뀌지 않아요.
       </p>
       <CorrectionForm key={query.data.version} id={id} data={query.data} />
       <button onClick={() => void query.refetch()}>최신 내용 다시 확인</button>
       <h2>정정 이력</h2>
-      <p>최근 100건을 표시합니다.</p>
-      {!query.data.corrections?.length && <p>정정 이력이 없습니다.</p>}
+      <p>최근 100건을 표시해요.</p>
+      {!query.data.corrections?.length && <p>정정 이력이 없어요.</p>}
       {query.data.corrections?.map((audit) => (
         <section key={audit.id}>
           <h3>

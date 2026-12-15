@@ -124,7 +124,7 @@ export async function authenticatedFetch(
   options: RequestInit = {},
 ): Promise<Response> {
   if (!path.startsWith("/api/v1/") || path.includes("\\"))
-    throw new Error("허용되지 않은 요청 주소입니다.");
+    throw new Error("허용되지 않은 요청 주소예요.");
   if (
     !accessToken &&
     ["anonymous", "expired", "unavailable"].includes(state.status)

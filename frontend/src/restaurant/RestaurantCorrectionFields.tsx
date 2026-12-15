@@ -65,7 +65,7 @@ export function RestaurantCorrectionFields({
       />
       <p>
         좌표를 바꾸면 위도와 경도를 함께 확인하세요. 폐업은 공개에서 제외하며
-        원산지 근거와 변경 이력은 보존합니다.
+        원산지 근거와 변경 이력은 보존해요.
       </p>
       <label>
         <input
@@ -75,7 +75,7 @@ export function RestaurantCorrectionFields({
             onChange({ ...value, locationReviewed: e.target.checked })
           }
         />
-        이름·주소·위치가 같은 가게의 정보임을 확인했습니다.
+        이름·주소·위치가 같은 가게의 정보임을 확인했어요.
       </label>
       <label htmlFor={`${id}-phone`}>공개할 업소 전화번호</label>
       <input
@@ -85,7 +85,7 @@ export function RestaurantCorrectionFields({
         value={value.phone ?? ""}
         onChange={(e) => onChange({ ...value, phone: e.target.value })}
       />
-      <p>빈 전화번호는 공개 연락처를 제거합니다.</p>
+      <p>전화번호를 비우면 공개된 연락처가 지워져요.</p>
       <label>
         <input
           type="checkbox"
@@ -94,7 +94,7 @@ export function RestaurantCorrectionFields({
             onChange({ ...value, businessPhoneReviewed: e.target.checked })
           }
         />
-        개인 연락처가 아닌 공개 가능한 업소 전화번호임을 확인했습니다.
+        개인 연락처가 아닌 공개 가능한 업소 전화번호임을 확인했어요.
       </label>
     </fieldset>
   );

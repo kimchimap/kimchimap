@@ -14,8 +14,8 @@ export function AccountPage() {
         <section role="status">
           <h2>
             {completed === "withdraw"
-              ? "회원 탈퇴를 완료했습니다"
-              : "모든 기기에서 로그아웃했습니다"}
+              ? "탈퇴했어요"
+              : "모든 기기에서 로그아웃했어요"}
           </h2>
           <Link to="/">지도로 돌아가기</Link>
         </section>
@@ -46,8 +46,8 @@ function AccountControls({
     } catch (cause) {
       setError(
         cause instanceof ApiError && cause.status === 401
-          ? "로그인이 만료되었습니다. 다시 로그인한 뒤 계정 상태를 확인해 주세요."
-          : "서버 처리 결과를 확인하지 못했습니다. 완료된 것으로 간주하지 마세요. 다시 시도하거나 재로그인 후 상태를 확인해 주세요.",
+          ? "로그인이 만료됐어요. 다시 로그인해서 계정 상태를 확인해 주세요."
+          : "처리됐는지 확인하지 못했어요. 아직 끝나지 않았을 수 있으니 다시 시도하거나, 다시 로그인해서 확인해 주세요.",
       );
     } finally {
       setPending(null);
@@ -57,7 +57,7 @@ function AccountControls({
     <>
       <section>
         <h2>로그인 기기 관리</h2>
-        <p>현재 기기를 포함한 모든 로그인 세션을 종료합니다.</p>
+        <p>지금 쓰는 기기를 포함해 모든 기기에서 로그아웃해요.</p>
         <button
           disabled={pending !== null}
           onClick={() => void perform("logout-all")}
@@ -68,13 +68,13 @@ function AccountControls({
       <section>
         <h2>회원 탈퇴</h2>
         <p>
-          탈퇴하면 모든 로그인 세션이 종료되고 이 계정으로 다시 로그인할 수
-          없습니다. 기존 제보·공개 원산지 근거·검수 이력은 즉시 삭제되지
-          않습니다.
+          탈퇴하면 모든 기기에서 로그아웃되고 이 계정으로 다시 로그인할 수
+          없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
+          삭제되지 않아요.
         </p>
         <p>
-          현재는 개발 중인 서비스입니다. 자료 보유기간과 삭제 요청 절차는 출시
-          전에 확정합니다.
+          아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
+          요청할지는 출시 전에 정할게요.
         </p>
         <label>
           <input
@@ -83,8 +83,8 @@ function AccountControls({
             disabled={pending !== null}
             onChange={(event) => setConfirmed(event.target.checked)}
           />
-          계정 이용이 중단되며 기존 근거와 검수 이력은 남는다는 내용을
-          확인했습니다.
+          계정을 더 이상 쓸 수 없고, 기존 근거와 검수 이력은 남는다는 걸
+          확인했어요.
         </label>
         <button
           disabled={!confirmed || pending !== null}

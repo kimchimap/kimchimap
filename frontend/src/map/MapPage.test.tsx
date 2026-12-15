@@ -77,9 +77,7 @@ it("상세를 닫아도 필터·목록·검색 요청을 유지하고 초점을 
   expect(
     await screen.findByRole("heading", { name: "테스트 상세 test-id" }),
   ).toBeVisible();
-  await user.click(
-    screen.getByRole("button", { name: "상세 닫기 · 목록으로" }),
-  );
+  await user.click(screen.getByRole("button", { name: "목록으로 돌아가기" }));
   expect(
     screen.getByRole("button", { name: /가상 테스트 지도 업소/ }),
   ).toBeVisible();
@@ -91,7 +89,7 @@ it("상세를 닫아도 필터·목록·검색 요청을 유지하고 초점을 
 it("지도 장애와 독립적인 지역 선택은 취소 가능한 실제 검색 계약을 사용한다", async () => {
   vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
   show();
-  await screen.findByText("조건에 맞는 업소가 없습니다");
+  await screen.findByText("조건에 맞는 가게가 없어요");
   fireEvent.change(screen.getByLabelText("기본 지역 선택"), {
     target: { value: "부산" },
   });
@@ -115,7 +113,7 @@ it("위치를 자동 요청하지 않고 권한 거부 후 지역 검색을 유�
   show();
   expect(locate).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "내 주변 찾기" }));
-  expect(await screen.findByText(/위치 권한이 거부되었습니다/)).toBeVisible();
+  expect(await screen.findByText(/위치 권한이 꺼져 있어요/)).toBeVisible();
   expect(screen.getByLabelText("기본 지역 선택")).toBeEnabled();
 });
 

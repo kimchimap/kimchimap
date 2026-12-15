@@ -61,7 +61,7 @@ describe("공개 시작 화면", () => {
     );
     renderApp("/restaurants/test-restaurant");
     expect(
-      await screen.findByText("공개된 업소 정보를 찾을 수 없습니다."),
+      await screen.findByText("공개된 가게 정보를 찾을 수 없어요."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "전화 걸기" }),
@@ -88,18 +88,25 @@ describe("공개 시작 화면", () => {
     );
     renderApp();
     expect(
-      screen.getByText(/정보가 없다는 것은 수입산이라는 뜻이 아닙니다/),
+      screen.getByText(/정보가 없다고 해서 수입산이라는 뜻은 아니에요/),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("서버가 정상적으로 연결되었습니다."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("서버에 연결됐어요.")).toBeInTheDocument();
+  });
+
+  it("머리글 로고는 그림과 글자를 합친 이미지 하나다", () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+    renderApp();
+    const home = screen.getByRole("link", { name: "국산김치맵" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home.querySelectorAll("img")).toHaveLength(1);
+    expect(home).toHaveTextContent("");
   });
 
   it("연결 실패를 성공으로 표시하지 않고 다시 시도할 수 있다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
     renderApp();
     expect(
-      await screen.findByText("서버 연결을 확인하지 못했습니다."),
+      await screen.findByText("서버에 연결하지 못했어요."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "다시 시도" }),

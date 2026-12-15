@@ -14,6 +14,7 @@
 | Vite / React plugin | 8.2.2 / 6.1.1 | [공식 가이드](https://vite.dev/guide/), 서로의 peer 범위 확인 |
 | TypeScript | 5.9.3 | [공식 배포](https://registry.npmjs.org/typescript/5.9.3), openapi-typescript7.13.0의 ^5.x와 typescript-eslint8.69.0의 <6.1 공통 범위. 최신7/6을 비호환 조합으로 사용하지 않음 |
 | React Router / TanStack Query | 8.3.1 / 5.102.8 | registry peer·Node 요구 확인, 실제 build |
+| @sun-typeface/suit | 2.0.5 | [공식 배포](https://registry.npmjs.org/@sun-typeface/suit/2.0.5), 글꼴 파일 자체 제공, 실제 화면 확인 |
 | PostgreSQL / PostGIS | 18.6 / 3.6.4 | postgis/postgis18-3.6 digest 고정, 실제 DB 확인 |
 | Redis | 8.10.1 | digest 고정, 실제 인증·데이터 왕복 테스트 |
 | Spotless / Java format / ktfmt | 8.10.2 / 1.36.1 / 0.64 | Maven/플러그인 배포 확인, 실제 포맷 실행 |
