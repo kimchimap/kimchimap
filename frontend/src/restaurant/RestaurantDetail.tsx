@@ -8,6 +8,8 @@ import { LikeToggle } from "../like/LikeToggle";
 import { RestaurantContact } from "./RestaurantContact";
 import { usages, classifications } from "../report/api";
 import { evidenceNames } from "../origin/evidence";
+import { OriginBoard } from "../origin/OriginBoard";
+import { Skeleton } from "../ui/Skeleton";
 const statuses: Record<string, string> = {
   CURRENT: "현재 공개 정보",
   DISPUTED: "상충 정보 · 검토 필요",
@@ -111,14 +113,14 @@ export function RestaurantDetail({ id }: { id: string }) {
     retry: false,
   });
   if (query.isPending)
-    return <p role="status">업소 정보를 불러오고 있습니다.</p>;
+    return <Skeleton shape="detail" label="가게 정보를 불러오고 있어요." />;
   if (query.isError)
     return (
       <div role="alert">
         <p>
           {query.error instanceof ApiError && query.error.status === 404
-            ? "공개된 업소 정보를 찾을 수 없습니다."
-            : "업소 상세를 불러오지 못했습니다."}
+            ? "공개된 가게 정보를 찾을 수 없어요."
+            : "가게 정보를 불러오지 못했어요."}
         </p>
         <button onClick={() => void query.refetch()}>상세 다시 시도</button>
       </div>
@@ -126,19 +128,31 @@ export function RestaurantDetail({ id }: { id: string }) {
   const data = query.data;
   return (
     <article className="restaurant-detail">
-      <p className="eyebrow">출처와 함께 보는 업소 정보</p>
-      <h1>{data.name}</h1>
+      <div className="detail-heading">
+        <h1>{data.name}</h1>
+        <LikeToggle restaurantId={id} />
+      </div>
       <p>{data.address}</p>
       <p>
         {data.businessStatus === "OPEN"
-          ? "원천 정보상 영업 중"
+          ? "자료에는 영업 중으로 나와요."
           : data.businessStatus === "CLOSED"
-            ? "원천 정보상 폐업"
-            : "영업 상태 확인 필요"}{" "}
-        · 방문 전 업소에 확인해 주세요.
+            ? "자료에는 폐업으로 나와요."
+            : "영업 여부를 확인하지 못했어요."}{" "}
+        방문 전에 가게에 확인해 보세요.
       </p>
+      {data.scopes?.map(
+        (scope) =>
+          !!scope.origins?.length && (
+            <OriginBoard
+              key={scope.id}
+              name={scope.name ?? "품목 이름 없음"}
+              usage={usages[scope.usage ?? ""] ?? "용도 미확인"}
+              origins={scope.origins}
+            />
+          ),
+      )}
       <div className="activity-links">
-        <LikeToggle restaurantId={id} />
         <Link
           to={`/information-reports/new?restaurantId=${encodeURIComponent(id)}`}
         >
@@ -165,7 +179,7 @@ export function RestaurantDetail({ id }: { id: string }) {
         <h2>메뉴·용도별 원산지</h2>
         {!data.scopes?.length && (
           <p className="empty-message">
-            확보된 원산지 정보가 없습니다. 정보 없음은 수입산을 뜻하지 않습니다.
+            아직 원산지 정보가 없어요. 그렇다고 수입산이라는 뜻은 아니에요.
           </p>
         )}
         {data.scopes?.map((scope) => (
@@ -174,11 +188,9 @@ export function RestaurantDetail({ id }: { id: string }) {
               {scope.name}{" "}
               <small>{usages[scope.usage ?? ""] ?? "용도 미확인"}</small>
             </h3>
-            <p>
-              이 품목에 적용되는 정보입니다. 업소의 모든 메뉴를 뜻하지 않습니다.
-            </p>
+            <p>이 품목에만 해당하는 정보예요. 다른 메뉴는 다를 수 있어요.</p>
             {!scope.origins?.length && (
-              <p>이 품목의 식재료 원산지 정보가 없습니다.</p>
+              <p>이 품목은 아직 원산지 정보가 없어요.</p>
             )}
             {scope.origins?.map((origin) => (
               <section key={origin.ingredientId}>
@@ -188,8 +200,7 @@ export function RestaurantDetail({ id }: { id: string }) {
                 </h4>
                 {origin.status === "DISPUTED" && (
                   <p role="note">
-                    서로 다른 원산지 기록이 있어 긍정적인 국내산 검색에서
-                    제외합니다.
+                    원산지 기록이 서로 달라서 국내산 검색 결과에서 뺐어요.
                   </p>
                 )}
                 {origin.claims?.map((claim) => (
@@ -206,7 +217,9 @@ export function RestaurantDetail({ id }: { id: string }) {
       </section>
       <section>
         <h2>인증·지정 이력</h2>
-        {!data.designations?.length && <p>공개 가능한 지정 정보가 없습니다.</p>}
+        {!data.designations?.length && (
+          <p>공개할 수 있는 지정 정보가 없어요.</p>
+        )}
         {data.designations?.map((designation) => (
           <section className="origin-scope" key={designation.id}>
             <h3>{designation.schemeName}</h3>
@@ -219,7 +232,7 @@ export function RestaurantDetail({ id }: { id: string }) {
               {designation.expiresOn ?? "미상"} · 취소일{" "}
               {designation.cancelledOn ?? "없음"}
             </p>
-            <p>이 지정은 모든 부재료의 국내산 여부를 확인한 정보가 아닙니다.</p>
+            <p>모든 부재료가 국내산인지 확인한 지정은 아니에요.</p>
           </section>
         ))}
       </section>

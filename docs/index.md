@@ -3,7 +3,7 @@
 첫 순서: [제품 범위](product.md) → [요구사항 추적](requirements.md) → [후속 구현 계획](plans/active/service-implementation.md).
 
 - [아키텍처](architecture.md), [데이터 모델](data-model.md), [원산지 품질/판정](data-quality.md)
-- [API 계약](api.md), [화면/UX](frontend.md), [보안](security.md), [제보 상태 전이](reports.md)
+- [API 계약](api.md), [화면/UX](frontend.md), [애니메이션·로딩](motion.md), [보안](security.md), [제보 상태 전이](reports.md)
 - [수집 설계](ingestion.md), [소스 조사](data-sources.md), [연동 현황](integrations-status.md)
 - [로컬 실행](local-development.md), [테스트 수용 목록](testing.md), [실제 검증 결과](validation.md)
 - [Git 절차](git-workflow.md), [버전/근거](versions.md), [서드파티 조건](third-party.md)

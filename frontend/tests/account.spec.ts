@@ -28,13 +28,11 @@ test("회원 탈퇴는 확인과 서버 응답 뒤에만 완료하고 세션을 
   await page.getByRole("checkbox").check();
   await withdraw.click();
   await expect(page.getByRole("alert")).toContainText(
-    "처리 결과를 확인하지 못했습니다",
+    "처리됐는지 확인하지 못했어요",
   );
   expect(attempts).toBe(1);
   await withdraw.click();
-  await expect(
-    page.getByRole("heading", { name: "회원 탈퇴를 완료했습니다" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "탈퇴했어요" })).toBeVisible();
   await expect(
     page
       .getByRole("navigation", { name: "회원 메뉴" })

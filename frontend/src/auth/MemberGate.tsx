@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "react-router";
 import { sessionSnapshot, subscribeSession } from "./session";
+import { Skeleton } from "../ui/Skeleton";
 
 export function MemberGate({
   admin = false,
@@ -11,7 +12,7 @@ export function MemberGate({
 }) {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   if (session.status === "loading" || session.status === "unknown")
-    return <p role="status">로그인을 확인하고 있습니다.</p>;
+    return <Skeleton shape="list" label="로그인을 확인하고 있어요." />;
   if (session.status !== "authenticated")
     return (
       <p>
@@ -19,6 +20,6 @@ export function MemberGate({
       </p>
     );
   if (admin && session.member.role !== "ADMIN")
-    return <p role="alert">관리자만 이용할 수 있습니다.</p>;
+    return <p role="alert">관리자만 볼 수 있어요.</p>;
   return children;
 }

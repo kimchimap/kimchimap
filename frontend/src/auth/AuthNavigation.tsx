@@ -8,6 +8,7 @@ import {
   sessionSnapshot,
   subscribeSession,
 } from "./session";
+import { SkeletonWord } from "../ui/Skeleton";
 
 export function AuthNavigation() {
   const client = useQueryClient();
@@ -30,7 +31,7 @@ export function AuthNavigation() {
       await logout();
     } catch {
       setError(
-        "기기 내 로그인 정보는 지웠지만 서버 로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.",
+        "이 기기에서는 로그아웃했지만 서버에서도 로그아웃됐는지 확인하지 못했어요. 다시 시도해 주세요.",
       );
     } finally {
       setSigningOut(false);
@@ -60,6 +61,8 @@ export function AuthNavigation() {
           )}
           <button onClick={() => void signOut()}>로그아웃</button>
         </>
+      ) : session.status === "loading" || session.status === "unknown" ? (
+        <SkeletonWord />
       ) : (
         <Link to="/login">로그인</Link>
       )}

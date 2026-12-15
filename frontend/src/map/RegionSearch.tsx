@@ -47,11 +47,11 @@ export function RegionSearch({
       if (current !== generation.current) return;
       setResults(found);
       if (!found.length)
-        setNotice("지역을 찾지 못했습니다. 다른 지명으로 검색해 주세요.");
+        setNotice("지역을 찾지 못했어요. 다른 이름으로 검색해 보세요.");
     } catch {
       if (current === generation.current)
         setNotice(
-          "지역 검색을 사용할 수 없습니다. 기본 지역 선택이나 현재 위치를 이용해 주세요.",
+          "지금은 지역을 검색할 수 없어요. 목록에서 지역을 고르거나 내 주변에서 찾아보세요.",
         );
     } finally {
       if (current === generation.current) setBusy(false);
@@ -117,7 +117,7 @@ export function RegionSearch({
       {notice && <p role="status">{notice}</p>}
       {!!results.length && (
         <div className="region-results">
-          <p>카카오 장소 검색 · 지도 이동용</p>
+          <p>카카오 장소 검색 결과예요. 고르면 지도가 그곳으로 움직여요.</p>
           <ul>
             {results.map((region) => (
               <li key={region.id}>
@@ -133,7 +133,7 @@ export function RegionSearch({
               </li>
             ))}
           </ul>
-          <p>이 결과는 원산지 확인 업소 목록이 아닙니다.</p>
+          <p>원산지를 확인한 가게 목록은 아니에요.</p>
           <button onClick={() => setResults([])}>지역 결과 닫기</button>
         </div>
       )}

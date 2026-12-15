@@ -30,9 +30,7 @@ describe("업소 연락처", () => {
     "번호 누락 또는 잘못된 값으로 연결 링크를 만들지 않는다: %j",
     (contact) => {
       render(<RestaurantContact contact={contact} />);
-      expect(
-        screen.getByText("등록된 업소 전화번호가 없습니다."),
-      ).toBeInTheDocument();
+      expect(screen.getByText("등록된 전화번호가 없어요.")).toBeInTheDocument();
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
     },
   );

@@ -8,10 +8,10 @@ test("공개 화면은 실제 서버에 연결하고 가상 업소를 노출하�
     "우리 동네 김치",
   );
   await expect(
-    page.getByText("서버가 정상적으로 연결되었습니다.", { exact: true }),
-  ).toContainText("서버가 정상적으로 연결되었습니다.");
+    page.getByText("서버에 연결됐어요.", { exact: true }),
+  ).toContainText("서버에 연결됐어요.");
   await expect(
-    page.getByText(/정보가 없다는 것은 수입산이라는 뜻이 아닙니다/),
+    page.getByText(/정보가 없다고 해서 수입산이라는 뜻은 아니에요/),
   ).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

@@ -43,7 +43,7 @@ it("관찰본 없는 과거 후보를 확정할 수 있는 것처럼 표시하�
   ]);
   show();
   expect(
-    await screen.findByText(/수집 관찰본이 없어 확정할 수 없습니다/),
+    await screen.findByText(/수집 관찰본이 없어 확정할 수 없어요/),
   ).toBeVisible();
   expect(
     screen.queryByRole("button", { name: "관찰본·후보 비교" }),

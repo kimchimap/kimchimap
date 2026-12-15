@@ -21,6 +21,7 @@ import {
   submitReport,
   type Submission,
 } from "./api";
+import { Skeleton } from "../ui/Skeleton";
 
 export function NewInformationReportPage() {
   const [params] = useSearchParams();
@@ -63,9 +64,9 @@ function NewReport({ restaurantId }: { restaurantId: string }) {
     },
   });
   if (restaurant.isPending)
-    return <p role="status">가게 정보를 불러오고 있습니다.</p>;
+    return <Skeleton shape="form" label="가게 정보를 불러오고 있어요." />;
   if (restaurant.isError)
-    return <p role="alert">신고할 가게를 찾지 못했습니다.</p>;
+    return <p role="alert">신고할 가게를 찾지 못했어요.</p>;
   return (
     <form
       className="report-form"
@@ -77,8 +78,8 @@ function NewReport({ restaurantId }: { restaurantId: string }) {
     >
       <h2>{restaurant.data.name}</h2>
       <p>
-        신고 내용과 사진은 본인과 관리자만 확인합니다. 신고만으로 공개 정보가
-        변경되지는 않습니다.
+        신고 내용과 사진은 나와 관리자만 볼 수 있어요. 신고했다고 공개 정보가
+        바로 바뀌지는 않아요.
       </p>
       <fieldset disabled={mutation.isPending}>
         <legend>오류 내용</legend>
@@ -103,8 +104,8 @@ function NewReport({ restaurantId }: { restaurantId: string }) {
           onChange={(e) => setDescription(e.target.value)}
         />
         <p>
-          개인 연락처 등 불필요한 개인정보는 적지 마세요. 사진은 최대 3장까지
-          선택할 수 있습니다.
+          개인 연락처 같은 개인정보는 적지 마세요. 사진은 3장까지 고를 수
+          있어요.
         </p>
         {mediaIds.map((id, index) => (
           <div key={id}>
@@ -181,12 +182,12 @@ function ReportList({ admin }: { admin: boolean }) {
         ))}
       </select>
       {query.isPending ? (
-        <p role="status">신고를 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="신고를 불러오고 있어요." />
       ) : query.isError ? (
-        <p role="alert">신고 목록을 불러오지 못했습니다.</p>
+        <p role="alert">신고 목록을 불러오지 못했어요.</p>
       ) : (
         <>
-          {!items.length && <p>해당하는 신고가 없습니다.</p>}
+          {!items.length && <p>신고한 내용이 없어요.</p>}
           <ul>
             {items.map((item) => (
               <li key={item.id}>
@@ -199,6 +200,9 @@ function ReportList({ admin }: { admin: boolean }) {
               </li>
             ))}
           </ul>
+          {query.isFetchingNextPage && (
+            <Skeleton shape="more" label="더 불러오고 있어요." />
+          )}
           {query.hasNextPage && (
             <button
               disabled={query.isFetchingNextPage}
@@ -235,8 +239,9 @@ function ReportDetail({ id, admin }: { id: string; admin: boolean }) {
     queryFn: ({ signal }) => getReport(admin, id, signal),
     retry: false,
   });
-  if (query.isPending) return <p role="status">신고를 불러오고 있습니다.</p>;
-  if (query.isError) return <p role="alert">신고를 확인하지 못했습니다.</p>;
+  if (query.isPending)
+    return <Skeleton shape="detail" label="신고를 불러오고 있어요." />;
+  if (query.isError) return <p role="alert">신고를 확인하지 못했어요.</p>;
   const data = query.data;
   return (
     <>

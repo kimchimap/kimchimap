@@ -83,14 +83,14 @@ export async function sendReport(
 export function reportError(cause: unknown): string {
   if (cause instanceof ApiError) {
     if (cause.status === 409)
-      return "다른 변경이 먼저 반영되었습니다. 최신 내용을 확인한 뒤 다시 작성해 주세요.";
+      return "그사이 내용이 바뀌었어요. 최신 내용을 확인하고 다시 작성해 주세요.";
     if (cause.status === 401)
-      return "로그인이 만료되었습니다. 다시 로그인해 주세요.";
-    if (cause.status === 403) return "이 작업을 수행할 권한이 없습니다.";
+      return "로그인이 만료됐어요. 다시 로그인해 주세요.";
+    if (cause.status === 403) return "이 작업을 할 권한이 없어요.";
     if (cause.status === 400 || cause.status === 404)
-      return "입력 내용과 사진 소유권, 메뉴·용도를 확인해 주세요.";
+      return "입력한 내용과 메뉴, 용도, 내가 올린 사진인지 확인해 주세요.";
     if (cause.status === 429)
-      return "요청이 많습니다. 잠시 후 다시 시도해 주세요.";
+      return "요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.";
   }
-  return "요청 결과를 확인하지 못했습니다. 내용을 보존했습니다. 목록을 확인하거나 다시 시도해 주세요.";
+  return "제대로 처리됐는지 확인하지 못했어요. 작성한 내용은 그대로 있으니 목록을 확인하거나 다시 시도해 주세요.";
 }

@@ -78,9 +78,7 @@ it("내 신고 목록 상태 필터를 서버에 전달한다", async () => {
   });
   vi.mocked(listReports).mockResolvedValue({ items: [] });
   show();
-  expect(
-    await screen.findByText("해당하는 신고가 없습니다."),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("신고한 내용이 없어요.")).toBeInTheDocument();
   await userEvent
     .setup()
     .selectOptions(screen.getByLabelText("신고 상태"), "RESOLVED");

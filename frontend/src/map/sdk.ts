@@ -39,7 +39,15 @@ export interface KakaoMaps {
     position: LatLng;
     title: string;
     clickable: boolean;
+    image?: object;
   }) => KakaoMarker;
+  Size: new (width: number, height: number) => object;
+  Point: new (x: number, y: number) => object;
+  MarkerImage: new (
+    source: string,
+    size: object,
+    options: { offset: object },
+  ) => object;
   event: {
     addListener(
       target: KakaoMap | KakaoMarker,

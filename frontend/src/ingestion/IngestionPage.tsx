@@ -16,6 +16,7 @@ import {
   type Source,
   type Run,
 } from "./api";
+import { Skeleton } from "../ui/Skeleton";
 
 export function IngestionPage() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
@@ -45,16 +46,16 @@ function Dashboard({ memberId }: { memberId: string }) {
   return (
     <>
       <p>
-        국내산 사용 항목이 확인된 업소만 수집 대상으로 삼습니다. 원산지 정보가
-        없는 일반 음식점 전체 수집은 중단했습니다. 협회 인증점 사이트는
-        지정업소의 자동 대량 수집을 금지합니다.
+        국내산을 쓰는 품목이 확인된 업소만 수집해요. 원산지 정보가 없는 일반
+        음식점 전체 수집은 중단했어요. 협회 인증점 사이트에서는 지정업소를
+        자동으로 대량 수집할 수 없어요.
       </p>
       <h2>수집 소스</h2>
       {sources.isPending ? (
-        <p role="status">소스를 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="소스를 불러오고 있어요." />
       ) : sources.isError ? (
         <div role="alert">
-          수집 소스를 확인하지 못했습니다.
+          수집 소스를 확인하지 못했어요.
           <button onClick={() => void sources.refetch()}>다시 시도</button>
         </div>
       ) : (
@@ -79,8 +80,8 @@ function Dashboard({ memberId }: { memberId: string }) {
               <RunForm source={source} />
             ) : (
               <p>
-                국내산 사용 여부를 선별할 수 없는 소스입니다. 신규 수집과 기존
-                작업 재개를 차단했습니다.
+                국내산 사용 여부를 선별할 수 없는 소스예요. 새로 수집하거나 기존
+                작업을 다시 시작할 수 없어요.
               </p>
             )}
           </section>
@@ -88,17 +89,18 @@ function Dashboard({ memberId }: { memberId: string }) {
       )}
       <h2>최근 수집 작업 · 최대 50개</h2>
       <p>
-        15초마다 상태를 확인합니다. 처리 완료는 해당 조회 범위의 페이지 완료이며
-        전국 업소 최신화나 모든 레코드 정상 반영을 뜻하지 않습니다.
+        15초마다 상태를 확인해요. ‘처리 완료’는 조회한 범위의 페이지를 다
+        받았다는 뜻이에요. 전국 업소가 최신이거나 모든 레코드가 정상 반영됐다는
+        뜻은 아니에요.
       </p>
       <button onClick={() => void jobs.refetch()}>상태 새로고침</button>
       {jobs.isPending ? (
-        <p role="status">작업을 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="작업을 불러오고 있어요." />
       ) : jobs.isError ? (
-        <p role="alert">수집 상태를 확인하지 못했습니다.</p>
+        <p role="alert">수집 상태를 확인하지 못했어요.</p>
       ) : (
         <ul>
-          {!jobs.data.length && <li>아직 수집 작업이 없습니다.</li>}
+          {!jobs.data.length && <li>아직 수집 작업이 없어요.</li>}
           {jobs.data.map((job) => (
             <li key={job.id}>
               <button onClick={() => setSelected(job.id ?? "")}>
@@ -145,17 +147,17 @@ function RunForm({ source }: { source: Source }) {
     try {
       const job = await requestRun(source.id, body, request.current.key);
       setMessage(
-        `수집 요청을 접수했습니다. 현재 상태: ${jobStates[job.status ?? ""] ?? "확인 중"}`,
+        `수집 요청을 접수했어요. 현재 상태: ${jobStates[job.status ?? ""] ?? "확인 중"}`,
       );
       await client.invalidateQueries({ queryKey: ["private"] });
     } catch (cause) {
       setFailed(true);
       setMessage(
         cause instanceof ApiError && cause.status === 409
-          ? "진행 중인 작업·요청 내용 또는 이용 허가가 변경되었습니다. 최신 상태를 확인해 주세요."
+          ? "진행 중인 작업·요청 내용 또는 이용 허가가 변경됐어요. 최신 상태를 확인해 주세요."
           : cause instanceof ApiError && cause.status === 503
             ? "인증키 또는 서버 연결을 확인해 주세요. 작업 상태를 먼저 확인한 뒤 재시도해 주세요."
-            : "요청 결과를 확인하지 못했습니다. 작업 상태를 확인한 뒤 다시 시도해 주세요.",
+            : "요청 결과를 확인하지 못했어요. 작업 상태를 확인한 뒤 다시 시도해 주세요.",
       );
     } finally {
       setBusy(false);
@@ -206,9 +208,9 @@ function RunForm({ source }: { source: Source }) {
           />
         </label>
         <p>
-          진행 중인 작업은 이어서 처리합니다. 일부 처리 상태의 재실행은 지정한
-          페이지 예산만 추가합니다. 같은 요청의 재전송은 예산을 다시 추가하지
-          않습니다.
+          진행 중인 작업은 이어서 처리해요. 일부만 처리된 작업을 다시 실행하면
+          지정한 페이지 수만큼 더 받아요. 같은 요청을 다시 보내도 페이지 수가 또
+          늘어나지는 않아요.
         </p>
         <button type="submit">{busy ? "접수 중…" : "수집 실행 요청"}</button>
       </fieldset>
@@ -251,9 +253,9 @@ function JobDetails({ id, memberId }: { id: string; memberId: string }) {
         이력 새로고침
       </button>
       {events.isPending ? (
-        <p role="status">처리 이력을 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="처리 이력을 불러오고 있어요." />
       ) : events.isError ? (
-        <p role="alert">처리 이력을 불러오지 못했습니다.</p>
+        <p role="alert">처리 이력을 불러오지 못했어요.</p>
       ) : (
         <>
           <ul>
@@ -267,6 +269,9 @@ function JobDetails({ id, memberId }: { id: string; memberId: string }) {
                 </li>
               ))}
           </ul>
+          {events.isFetchingNextPage && (
+            <Skeleton shape="more" label="더 불러오고 있어요." />
+          )}
           {events.hasNextPage && (
             <button
               disabled={events.isFetchingNextPage}
@@ -279,11 +284,13 @@ function JobDetails({ id, memberId }: { id: string; memberId: string }) {
       )}
       <h3>격리된 레코드</h3>
       <p>
-        오류 코드와 페이지·행 번호만 표시하며 원문 개인정보와 비밀값은 노출하지
-        않습니다.
+        오류 코드와 페이지·행 번호만 보여줘요. 원문의 개인정보와 비밀값은 나오지
+        않아요.
       </p>
-      {quarantine.isError ? (
-        <p role="alert">격리 정보를 불러오지 못했습니다.</p>
+      {quarantine.isPending ? (
+        <Skeleton shape="list" label="격리 정보를 불러오고 있어요." />
+      ) : quarantine.isError ? (
+        <p role="alert">격리 정보를 불러오지 못했어요.</p>
       ) : (
         <ul>
           {quarantine.data?.pages
@@ -294,6 +301,9 @@ function JobDetails({ id, memberId }: { id: string; memberId: string }) {
               </li>
             ))}
         </ul>
+      )}
+      {quarantine.isFetchingNextPage && (
+        <Skeleton shape="more" label="더 불러오고 있어요." />
       )}
       {quarantine.hasNextPage && (
         <button

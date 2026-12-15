@@ -157,11 +157,13 @@ test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", as
   await page.getByLabel("검수 사유").fill("테스트 표시판 확인");
   await page
     .getByRole("checkbox", {
-      name: "표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했습니다.",
+      name: "표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했어요.",
     })
     .check();
   await page.getByRole("button", { name: "검수 결과 반영" }).click();
-  await expect(page.getByRole("alert")).toContainText("다른 변경이 먼저 반영");
+  await expect(page.getByRole("alert")).toContainText(
+    "그사이 내용이 바뀌었어요",
+  );
   await expect(
     page.getByText("상태: 검수 대기", { exact: true }),
   ).toBeVisible();

@@ -103,7 +103,7 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
     route.fulfill({ json: { count: 12 } }),
   );
   await page.goto("/");
-  await expect(page.getByText("지도 키가 설정되지 않았습니다")).toBeVisible();
+  await expect(page.getByText("지도를 아직 연결하지 않았어요")).toBeVisible();
   await page.getByRole("button", { name: "국산 배추", exact: true }).click();
   await page.getByRole("button", { name: "둘 다 국산", exact: true }).click();
   await expect
@@ -156,7 +156,7 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
     path: testInfo.outputPath("map-detail.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "상세 닫기 · 목록으로" }).click();
+  await page.getByRole("button", { name: "목록으로 돌아가기" }).click();
   await expect(item).toBeFocused();
   await expect(page.getByRole("button", { name: "둘 다 국산" })).toBeVisible();
   expect(
@@ -190,12 +190,12 @@ test("넓은 영역·검색 실패·지역 이동과 위치 권한 거부를 안
   await page.goto("/");
   await expect(
     page.getByText(
-      "검색 영역이 넓습니다. 지도를 확대하거나 반경을 줄여 주세요.",
+      "찾는 범위가 너무 넓어요. 지도를 확대하거나 반경을 줄여 주세요.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "내 주변 찾기" }).click();
-  await expect(page.getByText(/위치 권한이 거부되었습니다/)).toBeVisible();
+  await expect(page.getByText(/위치 권한이 꺼져 있어요/)).toBeVisible();
   fail = true;
   await page.getByLabel("기본 지역 선택").selectOption("부산");
-  await expect(page.getByText(/검색 결과를 불러오지 못했습니다/)).toBeVisible();
+  await expect(page.getByText(/가게를 불러오지 못했어요/)).toBeVisible();
 });

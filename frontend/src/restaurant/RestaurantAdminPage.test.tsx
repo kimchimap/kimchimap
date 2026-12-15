@@ -97,9 +97,7 @@ it("좌표와 전화번호를 지우는 정정은 이전 값을 재전송하지 
   await user.clear(screen.getByLabelText("경도"));
   await user.clear(screen.getByLabelText("공개할 업소 전화번호"));
   await user.click(
-    screen.getByLabelText(
-      "이름·주소·위치가 같은 가게의 정보임을 확인했습니다.",
-    ),
+    screen.getByLabelText("이름·주소·위치가 같은 가게의 정보임을 확인했어요."),
   );
   await user.type(
     screen.getByLabelText("정정 사유와 확인 근거"),

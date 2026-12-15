@@ -23,6 +23,7 @@ import {
   type Report,
 } from "./api";
 import type { components } from "../api/generated";
+import { Skeleton, SkeletonWord } from "../ui/Skeleton";
 
 export function NewReportPage() {
   const [params] = useSearchParams();
@@ -93,15 +94,15 @@ function ReportList({ admin }: { admin: boolean }) {
         ))}
       </select>
       {query.isPending ? (
-        <p role="status">제보를 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="제보를 불러오고 있어요." />
       ) : query.isError ? (
         <div role="alert">
-          제보를 불러오지 못했습니다.
+          제보를 불러오지 못했어요.
           <button onClick={() => void query.refetch()}>다시 시도</button>
         </div>
       ) : (
         <>
-          {!items.length && <p>해당하는 제보가 없습니다.</p>}
+          {!items.length && <p>제보한 내용이 없어요.</p>}
           <ul>
             {items.map((item) => (
               <li key={item.id}>
@@ -119,6 +120,9 @@ function ReportList({ admin }: { admin: boolean }) {
               </li>
             ))}
           </ul>
+          {query.isFetchingNextPage && (
+            <Skeleton shape="more" label="더 불러오고 있어요." />
+          )}
           {query.hasNextPage && (
             <button
               disabled={query.isFetchingNextPage}
@@ -157,11 +161,12 @@ function ReportDetail({ id, admin }: { id: string; admin: boolean }) {
     queryFn: ({ signal }) => getCatalogs(signal),
     retry: false,
   });
-  if (query.isPending) return <p role="status">제보를 불러오고 있습니다.</p>;
+  if (query.isPending)
+    return <Skeleton shape="detail" label="제보를 불러오고 있어요." />;
   if (query.isError || !query.data.submission)
     return (
       <div role="alert">
-        제보를 확인하지 못했습니다.
+        제보를 확인하지 못했어요.
         <button onClick={() => void query.refetch()}>다시 시도</button>
       </div>
     );
@@ -192,9 +197,13 @@ function ReportDetail({ id, admin }: { id: string; admin: boolean }) {
       <ul>
         {submission.claims.map((claim) => (
           <li key={claim.ingredientId}>
-            {catalogs.data?.ingredients.find(
-              (item) => item.id === claim.ingredientId,
-            )?.name ?? "식재료 정보 확인 중"}
+            {catalogs.isPending ? (
+              <SkeletonWord label="식재료 이름을 불러오고 있어요." />
+            ) : (
+              (catalogs.data?.ingredients.find(
+                (item) => item.id === claim.ingredientId,
+              )?.name ?? "식재료 이름을 확인하지 못했어요")
+            )}
             : {classifications[claim.classification]}
             <p>{claim.originalExpression}</p>
             <p>
@@ -215,7 +224,8 @@ function ReportDetail({ id, admin }: { id: string; admin: boolean }) {
         <PrivatePhoto key={mediaId} id={mediaId} index={index} />
       ))}
       <p>
-        승인은 표시판 제보에 대한 검수이며 실제 납품 원산지 검증이 아닙니다.
+        표시판 제보를 검수해 승인한 거예요. 실제 납품된 원산지를 검증한 건
+        아니에요.
       </p>
       {report.state === "APPROVED" && (
         <p>
@@ -231,7 +241,7 @@ function ReportDetail({ id, admin }: { id: string; admin: boolean }) {
         <Link to={`/restaurants/${report.restaurantId}`}>등록된 가게 보기</Link>
       )}
       <h2>검토 이력</h2>
-      {!report.reviews?.length && <p>아직 검토 이력이 없습니다.</p>}
+      {!report.reviews?.length && <p>아직 검토한 기록이 없어요.</p>}
       <ol>
         {report.reviews?.map((review, index) => (
           <li key={index}>
@@ -364,7 +374,7 @@ function ReportAction({ report, admin }: { report: Report; admin: boolean }) {
                     checked={kimchiReviewed}
                     onChange={(e) => setKimchiReviewed(e.target.checked)}
                   />
-                  표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했습니다.
+                  표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했어요.
                 </label>
                 {report.submission?.newRestaurant && (
                   <label>
@@ -373,7 +383,7 @@ function ReportAction({ report, admin }: { report: Report; admin: boolean }) {
                       checked={locationReviewed}
                       onChange={(e) => setLocationReviewed(e.target.checked)}
                     />
-                    위치·주소·김치 표시판이 같은 가게인지 확인했습니다.
+                    위치·주소·김치 표시판이 같은 가게인지 확인했어요.
                   </label>
                 )}
                 <label htmlFor="review-scope">공개 반영할 메뉴·용도</label>
@@ -395,13 +405,12 @@ function ReportAction({ report, admin }: { report: Report; admin: boolean }) {
                 </select>
                 {restaurant.isError && (
                   <p role="alert">
-                    기존 품목을 불러오지 못했습니다. 승인 전에 다시 확인해
-                    주세요.
+                    기존 품목을 불러오지 못했어요. 승인 전에 다시 확인해 주세요.
                   </p>
                 )}
                 <p>
                   이름이 비슷하다는 이유만으로 다른 품목을 합치지 마세요. 사진
-                  공개는 선택 사항입니다.
+                  공개는 선택 사항이에요.
                 </p>
                 {report.submission?.mediaIds.map((id, index) => (
                   <label key={id}>
@@ -417,7 +426,7 @@ function ReportAction({ report, admin }: { report: Report; admin: boolean }) {
                       }
                     />
                     사진 {index + 1}의 개인정보를 확인했으며 정제본 공개가
-                    가능합니다.
+                    가능해요.
                   </label>
                 ))}
               </>

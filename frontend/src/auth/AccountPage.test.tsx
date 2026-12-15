@@ -32,9 +32,7 @@ it("확인하지 않은 회원 탈퇴를 차단하고 명시적 확인 뒤 완�
   expect(screen.getByRole("button", { name: "회원 탈퇴" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "회원 탈퇴" }));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "회원 탈퇴를 완료했습니다",
-  );
+  expect(await screen.findByRole("status")).toHaveTextContent("탈퇴했어요");
   expect(withdrawAccount).toHaveBeenCalledTimes(1);
 });
 it("전체 로그아웃 실패는 성공 안내를 표시하지 않고 재시도할 수 있다", async () => {
@@ -47,14 +45,14 @@ it("전체 로그아웃 실패는 성공 안내를 표시하지 않고 재시도
     screen.getByRole("button", { name: "모든 기기에서 로그아웃" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "처리 결과를 확인하지 못했습니다",
+    "처리됐는지 확인하지 못했어요",
   );
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   await user.click(
     screen.getByRole("button", { name: "모든 기기에서 로그아웃" }),
   );
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "모든 기기에서 로그아웃했습니다",
+    "모든 기기에서 로그아웃했어요",
   );
   expect(logout).toHaveBeenLastCalledWith(true);
 });

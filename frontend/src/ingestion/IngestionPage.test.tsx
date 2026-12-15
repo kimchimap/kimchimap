@@ -96,7 +96,7 @@ it("재실행은 사유와 제한 페이지 수를 전달하고 접수 상태를
     { mode: "INCREMENTAL", pageBudget: 2, reason: "테스트 수집 재개" },
     expect.any(String),
   );
-  expect(await screen.findByRole("status")).toHaveTextContent("접수했습니다");
+  expect(await screen.findByRole("status")).toHaveTextContent("접수했어요");
 });
 
 it("원산지 없는 소스는 수집기와 이용 허가가 있어도 재실행을 제공하지 않는다", async () => {

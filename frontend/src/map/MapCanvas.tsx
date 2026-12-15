@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { boundsOf, loadMapSdk, type KakaoMap, type KakaoMaps } from "./sdk";
+import { markerImage } from "./marker-image";
 import type { Bounds, Center, RestaurantItem } from "./types";
 export function MapCanvas({
   center,
@@ -102,8 +103,9 @@ export function MapCanvas({
         const marker = new sdk.Marker({
           map,
           position: new sdk.LatLng(item.latitude!, item.longitude!),
-          title: item.name ?? "업소",
+          title: item.name ?? "가게",
           clickable: true,
+          image: markerImage(sdk, item.id === selected ? "selected" : "shop"),
         });
         marker.setZIndex(item.id === selected ? 10 : 1);
         marker.setOpacity(selected && item.id !== selected ? 0.65 : 1);
@@ -136,23 +138,29 @@ export function MapCanvas({
       ),
       title: "제보할 위치",
       clickable: false,
+      image: markerImage(instance.sdk, "picked"),
     });
     marker.setZIndex(20);
     return () => marker.setMap(null);
   }, [instance, pickedLocation]);
   return (
-    <section className="map-pane" aria-label="업소 지도">
+    <section className="map-pane" aria-label="가게 지도">
       <div ref={node} className="map-surface" aria-label="카카오 지도" />
-      {status !== "ready" && (
+      {status === "loading" && (
+        <div className="map-skeleton">
+          <p role="status" className="sr-only">
+            지도를 불러오고 있어요.
+          </p>
+        </div>
+      )}
+      {status !== "ready" && status !== "loading" && (
         <div className="map-fallback" role="status">
           <strong>
-            {status === "loading"
-              ? "지도를 불러오고 있습니다"
-              : status === "missing"
-                ? "지도 키가 설정되지 않았습니다"
-                : "카카오 지도를 불러오지 못했습니다"}
+            {status === "missing"
+              ? "지도를 아직 연결하지 않았어요"
+              : "지도를 불러오지 못했어요"}
           </strong>
-          <p>지역 선택과 업소 목록은 계속 이용할 수 있습니다.</p>
+          <p>지역을 고르면 목록에서 가게를 찾을 수 있어요.</p>
           {status === "failed" && (
             <button
               onClick={() => {

@@ -7,9 +7,7 @@ test("로그인 안내는 서버 OAuth 진입 경로와 키보드 동선을 제�
   await expect(
     page.getByRole("heading", { name: "국산김치맵 로그인" }),
   ).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText(
-    "로그인을 완료하지 못했습니다",
-  );
+  await expect(page.getByRole("alert")).toContainText("로그인하지 못했어요");
   const login = page.getByRole("link", { name: "카카오로 로그인" });
   await expect(login).toHaveAttribute("href", "/api/v1/auth/login/kakao");
   await login.focus();

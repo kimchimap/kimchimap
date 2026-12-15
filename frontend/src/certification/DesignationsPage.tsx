@@ -13,6 +13,7 @@ import {
   type DesignationSource,
   type DesignationView,
 } from "./api";
+import { Skeleton, SkeletonWord } from "../ui/Skeleton";
 
 export function DesignationsPage() {
   return (
@@ -42,20 +43,20 @@ function Designations() {
   return (
     <>
       <p>
-        지정 사실과 적용 품목·제도 기준을 그대로 기록합니다. 모든 원재료가
-        국내산이라는 정보로 확대하지 않습니다.
+        지정 사실과 적용 품목·제도 기준을 그대로 기록해요. 지정됐다고 모든
+        원재료가 국내산이라는 뜻은 아니에요.
       </p>
       {sources.isPending ? (
-        <p role="status">이용 가능한 소스를 확인하고 있습니다.</p>
+        <Skeleton shape="more" label="이용 가능한 소스를 확인하고 있어요." />
       ) : sources.isError ? (
         <div role="alert">
-          지정 정보 이용 조건을 확인하지 못했습니다.
+          지정 정보 이용 조건을 확인하지 못했어요.
           <button onClick={() => void sources.refetch()}>다시 시도</button>
         </div>
       ) : !sources.data.length ? (
         <p>
-          지정 정보를 저장·재게시할 수 있는 소스가 아직 등록되지 않았습니다.
-          협회 이용 허가는 대기 중입니다.
+          지정 정보를 저장·재게시할 수 있는 소스가 아직 등록되지 않았어요. 협회
+          이용 허가는 대기 중이에요.
         </p>
       ) : restaurantId ? (
         <DesignationForm
@@ -72,12 +73,12 @@ function Designations() {
       <h2>최근 지정 정보 · 최대 50개</h2>
       <button onClick={() => void list.refetch()}>목록 새로고침</button>
       {list.isPending ? (
-        <p role="status">지정 정보를 불러오고 있습니다.</p>
+        <Skeleton shape="list" label="지정 정보를 불러오고 있어요." />
       ) : list.isError ? (
-        <p role="alert">지정 정보를 불러오지 못했습니다.</p>
+        <p role="alert">지정 정보를 불러오지 못했어요.</p>
       ) : (
         <>
-          {!list.data.length && <p>등록된 지정 정보가 없습니다.</p>}
+          {!list.data.length && <p>등록된 지정 정보가 없어요.</p>}
           <ul>
             {list.data.map((item) => (
               <li key={item.id}>
@@ -124,9 +125,9 @@ function DesignationDetail({
       <h2>지정 내용·변경 이력</h2>
       <button onClick={() => void query.refetch()}>최신 내용 확인</button>
       {query.isPending ? (
-        <p role="status">상세를 불러오고 있습니다.</p>
+        <Skeleton shape="detail" label="상세를 불러오고 있어요." />
       ) : query.isError || !query.data.designation ? (
-        <p role="alert">상세 정보를 확인하지 못했습니다.</p>
+        <p role="alert">상세 정보를 확인하지 못했어요.</p>
       ) : (
         <>
           <DesignationForm
@@ -191,7 +192,7 @@ function DesignationForm({
     setFailed(false);
     try {
       await saveDesignation(draft, reason, existing);
-      setMessage("지정 정보를 저장했습니다.");
+      setMessage("지정 정보를 저장했어요.");
       await client.invalidateQueries({ queryKey: ["private"] });
       await client.invalidateQueries({
         queryKey: ["restaurant", restaurantId],
@@ -199,7 +200,7 @@ function DesignationForm({
     } catch {
       setFailed(true);
       setMessage(
-        "저장 결과를 확인하지 못했습니다. 소스 이용 허가·입력 날짜·최신 변경 이력을 확인해 주세요.",
+        "저장 결과를 확인하지 못했어요. 소스 이용 허가·입력 날짜·최신 변경 이력을 확인해 주세요.",
       );
     } finally {
       setBusy(false);
@@ -213,8 +214,14 @@ function DesignationForm({
         void submit();
       }}
     >
-      <h3>{restaurant.data?.name ?? "업소 정보 확인 중"}</h3>
-      {restaurant.isError && <p role="alert">업소를 확인하지 못했습니다.</p>}
+      <h3>
+        {restaurant.isPending ? (
+          <SkeletonWord label="업소 이름을 불러오고 있어요." />
+        ) : (
+          restaurant.data?.name
+        )}
+      </h3>
+      {restaurant.isError && <p role="alert">업소를 확인하지 못했어요.</p>}
       <fieldset disabled={busy || !restaurant.isSuccess}>
         <legend>{existing ? "지정 내용 수정·취소" : "지정 정보 추가"}</legend>
         <label>
@@ -296,8 +303,8 @@ function DesignationForm({
           </label>
         ))}
         <p>
-          원문에 날짜가 없으면 비워 둡니다. 지정 취소는 취소일과 사유를 기록하여
-          이전 이력을 보존합니다.
+          원문에 날짜가 없으면 비워 둬요. 지정 취소는 취소일과 사유를 기록하여
+          이전 이력을 보존해요.
         </p>
         <label>
           <input
