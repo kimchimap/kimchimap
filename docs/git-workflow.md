@@ -14,7 +14,9 @@ main은 릴리스 기준, dev는 개발 통합이다. 일반 작업은 최신 or
 5. 검증 후 명시적으로 작업 브랜치 push와 draft PR을 준비할 수 있다. 현재 사용자는 검증된 작업의 dev PR 병합·임시 브랜치 삭제를 승인했다. dev로 squash merge, squash 제목/본문도 한국어로 편집. 승인 없는 자체 병합 금지.
 6. `branch-cleanup feat/origin-filter --pr 123`으로 병합된 동일 저장소 PR·head OID·base dev·미커밋/추가 커밋을 확인한다. 다른 브랜치로 이동해야 한다. 기본 dry-run, 검토 후 --apply. 원격 삭제는 비교한 OID의 lease, 로컬 삭제는 검증 뒤에만. fork/main/dev 일괄 삭제 금지. squash에서는 ancestor만으로 판단하지 않는다.
 
-릴리스는 같은 저장소 dev→main, release 제목, merge commit 방식. dev squash·삭제 금지. 사용자 명시 지시 없이 릴리스 PR/병합/배포를 실행하지 않는다.
+릴리스는 같은 저장소 dev→main, release 제목, merge commit 방식. dev squash·삭제 금지. 사용자 명시 지시 없이 릴리스 PR/병합/배포를 실행하지 않는다. 한 번의 지시는 그 릴리스에만 적용한다.
+
+릴리스 기록: 2026-12-15 사용자 명시 지시로 첫 릴리스 [PR 31](https://github.com/kimchimap/kimchimap/pull/31)을 merge commit `ef94f8d`로 병합했다. 직전에 작업 PR 30을 dev에 squash 병합하면서 전체 검증 exit 0을 확인했고, 병합 뒤 main과 dev의 내용 차이는 없었다. 운영 배포는 하지 않았다.
 
 보호 도구: `protection-check`는 effective rules와 classic protection을 읽는다. `protection-plan`은 기본 dry-run, PR·강제 push 금지·삭제 금지·대화 해결·bypass 없음·승인수0·dev squash/main merge 규칙 추가 계획을 출력한다. `--approvals 1`로 협업 강화 계획, `--apply`는 명시 승인 받은 뒤에만 실행한다. admin 권한·브랜치 존재·API 응답을 확인하고 생성 후 재조회 비교한다. 기존 규칙은 삭제/수정하지 않고 같은 이름에서 의도한 정책이 일치하면 보존하고 다른 정책이면 거부한다. 서버가 추가한 기본 필드·규칙 순서는 의미 비교한다. API/플랜이 지원하지 않으면 실패하고 부분 적용 여부를 재조회한다.
 
