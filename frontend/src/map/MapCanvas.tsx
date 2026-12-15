@@ -1,6 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { boundsOf, loadMapSdk, type KakaoMap, type KakaoMaps } from "./sdk";
-import { markerImage } from "./marker-image";
+import {
+  legendItems,
+  markerImage,
+  markerNames,
+  markerSource,
+  shopMarkerKind,
+} from "./marker-image";
 import type { Bounds, Center, RestaurantItem } from "./types";
 export function MapCanvas({
   center,
@@ -100,12 +106,13 @@ export function MapCanvas({
         (item) => item.id && item.latitude != null && item.longitude != null,
       )
       .map((item) => {
+        const kind = shopMarkerKind(item.markerIngredientIds);
         const marker = new sdk.Marker({
           map,
           position: new sdk.LatLng(item.latitude!, item.longitude!),
-          title: item.name ?? "가게",
+          title: `${item.name ?? "가게"}, ${markerNames[kind]}`,
           clickable: true,
-          image: markerImage(sdk, item.id === selected ? "selected" : "shop"),
+          image: markerImage(sdk, kind, item.id === selected),
         });
         marker.setZIndex(item.id === selected ? 10 : 1);
         marker.setOpacity(selected && item.id !== selected ? 0.65 : 1);
@@ -172,6 +179,16 @@ export function MapCanvas({
             </button>
           )}
         </div>
+      )}
+      {instance && status === "ready" && (
+        <ul className="map-legend" role="list" aria-label="지도 핀 안내">
+          {legendItems.map(({ kind, name }) => (
+            <li key={kind}>
+              <img src={markerSource(kind)} alt="" />
+              {name}
+            </li>
+          ))}
+        </ul>
       )}
       {instance && status === "ready" && (
         <div className="map-zoom" aria-label="지도 확대·축소">

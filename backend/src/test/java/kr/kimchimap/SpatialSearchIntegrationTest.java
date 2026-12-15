@@ -8,12 +8,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import kr.kimchimap.restaurant.entity.NormalizedCoordinate.Status;
 import kr.kimchimap.restaurant.service.CoordinateNormalizationService;
 import kr.kimchimap.search.dto.SearchRequest;
 import kr.kimchimap.search.dto.SearchRequest.*;
+import kr.kimchimap.search.dto.SearchResponse;
 import kr.kimchimap.search.service.MapSearchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -158,6 +160,121 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(mixedAllowed.items())
         .extracting(item -> item.id())
         .containsExactlyInAnyOrder(domestic.id(), mixed.id());
+  }
+
+  @Test
+  void markerIngredientsFollowCurrentDomesticOriginsOfOneKimchiItem() {
+    double longitude = 127.45;
+    var cabbageOnly = shop(longitude);
+    var pepperOnly = shop(longitude);
+    var both = shop(longitude);
+    var mixedPepper = shop(longitude);
+    var unknownPepper = shop(longitude);
+    var importedPepper = shop(longitude);
+    var disputedPepper = shop(longitude);
+    var hiddenPepper = shop(longitude);
+    for (var shop :
+        List.of(
+            cabbageOnly,
+            both,
+            mixedPepper,
+            unknownPepper,
+            importedPepper,
+            disputedPepper,
+            hiddenPepper)) claim(shop, CABBAGE, "DOMESTIC", List.of("KR"), null, true);
+    claim(pepperOnly, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    claim(both, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    claim(mixedPepper, PEPPER, "MIXED", List.of("KR", "CN"), null, true);
+    claim(unknownPepper, PEPPER, "UNKNOWN", List.of(), null, true);
+    claim(importedPepper, PEPPER, "IMPORTED_SPECIFIED", List.of("CN"), null, true);
+    claim(disputedPepper, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    claim(disputedPepper, PEPPER, "IMPORTED_SPECIFIED", List.of("CN"), null, true);
+    var hidden = anotherEvidence(hiddenPepper, false);
+    claim(hidden, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    var unconditioned = markers(search.search(radius(longitude, 500, List.of(), 100, null)));
+    assertThat(unconditioned)
+        .containsOnly(
+            Map.entry(cabbageOnly.id(), List.of(CABBAGE)),
+            Map.entry(pepperOnly.id(), List.of(PEPPER)),
+            Map.entry(both.id(), List.of(CABBAGE, PEPPER)),
+            Map.entry(mixedPepper.id(), List.of(CABBAGE)),
+            Map.entry(unknownPepper.id(), List.of(CABBAGE)),
+            Map.entry(importedPepper.id(), List.of(CABBAGE)),
+            Map.entry(disputedPepper.id(), List.of(CABBAGE)),
+            Map.entry(hiddenPepper.id(), List.of(CABBAGE)));
+    var cabbageFilter =
+        markers(
+            search.search(
+                radius(
+                    longitude,
+                    500,
+                    List.of(group(new IngredientFilter(CABBAGE, DOMESTIC, null, false))),
+                    100,
+                    null)));
+    assertThat(cabbageFilter).doesNotContainKey(pepperOnly.id());
+    assertThat(cabbageFilter)
+        .containsEntry(cabbageOnly.id(), List.of(CABBAGE))
+        .containsEntry(both.id(), List.of(CABBAGE, PEPPER))
+        .containsEntry(mixedPepper.id(), List.of(CABBAGE));
+    var pepperFilter =
+        markers(
+            search.search(
+                radius(
+                    longitude,
+                    500,
+                    List.of(group(new IngredientFilter(PEPPER, DOMESTIC, null, false))),
+                    100,
+                    null)));
+    assertThat(pepperFilter)
+        .containsOnly(
+            Map.entry(pepperOnly.id(), List.of(PEPPER)),
+            Map.entry(both.id(), List.of(CABBAGE, PEPPER)));
+  }
+
+  @Test
+  void markerUsesBestMatchedItemAndNeverCombinesSeparateItems() {
+    double longitude = 127.47;
+    var split = shop(longitude);
+    claim(split, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    claim(anotherScope(split, "STEW"), CABBAGE, "DOMESTIC", List.of("KR"), null, true);
+    var upgraded = shop(longitude);
+    claim(upgraded, CABBAGE, "DOMESTIC", List.of("KR"), null, true);
+    var stew = anotherScope(upgraded, "STEW");
+    claim(stew, CABBAGE, "DOMESTIC", List.of("KR"), null, true);
+    claim(stew, PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    var neutral = shop(longitude);
+    claim(neutral, CABBAGE, "UNKNOWN", List.of(), null, true);
+    claim(anotherScope(neutral, "STEW"), PEPPER, "DOMESTIC", List.of("KR"), null, true);
+    var cabbage = group(new IngredientFilter(CABBAGE, DOMESTIC, null, false));
+    var pepper = group(new IngredientFilter(PEPPER, DOMESTIC, null, false));
+    assertThat(markers(search.search(radius(longitude, 500, List.of(), 100, null))))
+        .containsOnly(
+            Map.entry(split.id(), List.of(CABBAGE)),
+            Map.entry(upgraded.id(), List.of(CABBAGE, PEPPER)),
+            Map.entry(neutral.id(), List.of(PEPPER)));
+    assertThat(markers(search.search(radius(longitude, 500, List.of(cabbage, pepper), 100, null))))
+        .containsOnly(
+            Map.entry(split.id(), List.of(CABBAGE)),
+            Map.entry(upgraded.id(), List.of(CABBAGE, PEPPER)));
+    assertThat(markers(search.search(radius(longitude, 500, List.of(pepper), 100, null))))
+        .containsEntry(split.id(), List.of(PEPPER))
+        .containsEntry(upgraded.id(), List.of(CABBAGE, PEPPER));
+    var unknownCabbage =
+        search.search(
+            radius(
+                longitude,
+                500,
+                List.of(group(new IngredientFilter(CABBAGE, UNKNOWN, null, false))),
+                100,
+                null));
+    assertThat(markers(unknownCabbage)).containsOnly(Map.entry(neutral.id(), List.<UUID>of()));
+    var firstPage = search.search(radius(longitude, 500, List.of(), 2, null));
+    var secondPage = search.search(radius(longitude, 500, List.of(), 2, firstPage.nextCursor()));
+    var paged = new java.util.HashMap<>(markers(firstPage));
+    paged.putAll(markers(secondPage));
+    assertThat(firstPage.items()).hasSize(2);
+    assertThat(paged)
+        .isEqualTo(markers(search.search(radius(longitude, 500, List.of(), 100, null))));
   }
 
   @Test
@@ -410,6 +527,24 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
         s.id(),
         usage);
     return new Shop(s.id(), s.source(), s.evidence(), scope);
+  }
+
+  private Shop anotherEvidence(Shop s, boolean visible) {
+    var evidence = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO app.evidence(id, restaurant_id, source_id, source_identifier, kind, publicly_visible, collected_at, last_fetch_succeeded_at) VALUES (?, ?, ?, 'test-extra', 'SIGNBOARD_OBSERVATION', ?, '2026-02-01Z', '2026-02-01Z')",
+        evidence,
+        s.id(),
+        s.source(),
+        visible);
+    return new Shop(s.id(), s.source(), evidence, s.scope());
+  }
+
+  private Map<UUID, List<UUID>> markers(SearchResponse response) {
+    return response.items().stream()
+        .collect(
+            java.util.stream.Collectors.toMap(
+                SearchResponse.Item::id, SearchResponse.Item::markerIngredientIds));
   }
 
   private void project(UUID id, double longitude, double meters) {

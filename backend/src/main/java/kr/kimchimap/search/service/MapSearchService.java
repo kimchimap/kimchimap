@@ -64,6 +64,7 @@ public class MapSearchService {
                         row.longitude(),
                         row.businessStatus(),
                         row.distanceMeters(),
+                        row.markerIngredientIds(),
                         byRestaurant.getOrDefault(row.id(), List.of()).stream()
                             .map(MatchRow::toDto)
                             .toList()))

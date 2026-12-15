@@ -2,7 +2,9 @@ package kr.kimchimap.search.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 import kr.kimchimap.search.dto.SearchRequest;
 import kr.kimchimap.search.dto.SearchResponse.MatchedScope;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,7 +19,13 @@ public class MapSearchRepository {
       double latitude,
       double longitude,
       String businessStatus,
-      double distanceMeters) {}
+      double distanceMeters,
+      UUID domesticCabbageId,
+      UUID domesticPepperId) {
+    public List<UUID> markerIngredientIds() {
+      return Stream.of(domesticCabbageId, domesticPepperId).filter(Objects::nonNull).toList();
+    }
+  }
 
   public record MatchRow(UUID restaurantId, int groupIndex, UUID id, String name, String usage) {
     public MatchedScope toDto() {
@@ -52,9 +60,12 @@ public class MapSearchRepository {
     sql.parameters().put("limit", request.limit() + 1);
     return new SqlQuery(
         common
-            + "SELECT r.* FROM spatial r WHERE true "
+            + ", page AS (SELECT r.* FROM spatial r WHERE true "
             + predicate
-            + " ORDER BY r.distance_meters, r.id LIMIT :limit",
+            + " ORDER BY r.distance_meters, r.id LIMIT :limit)"
+            + sql.markers()
+            + " SELECT p.*, m.domestic_cabbage_id, m.domestic_pepper_id FROM page p"
+            + " LEFT JOIN markers m ON m.restaurant_id = p.id ORDER BY p.distance_meters, p.id",
         java.util.Map.copyOf(sql.parameters()));
   }
 
