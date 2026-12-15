@@ -93,6 +93,36 @@ final class SearchSql {
     return sql.toString();
   }
 
+  // 조건에 맞은 품목 중 같은 품목에서 두 재료가 국내산인 것을 먼저, 그다음 배추, 고춧가루 순으로 대표를 고른다.
+  String markers() {
+    String scopes = "ss.scope_precision = 'SPECIFIC_ITEM' AND ss.food_kind = 'KIMCHI'";
+    if (!request.groups().isEmpty()) {
+      var matched = new java.util.ArrayList<String>();
+      for (int group = 0; group < request.groups().size(); group++)
+        matched.add("(" + scopePredicate(group) + ")");
+      scopes = "(" + String.join(" OR ", matched) + ")";
+    }
+    return """
+        , kimchi AS (
+          SELECT (SELECT id FROM app.ingredient WHERE code = 'napa-cabbage') AS cabbage_id,
+                 (SELECT id FROM app.ingredient WHERE code = 'red-pepper-powder') AS pepper_id
+        ),
+        markers AS (
+          SELECT DISTINCT ON (ss.restaurant_id) ss.restaurant_id,
+                 cabbage.ingredient_id AS domestic_cabbage_id, pepper.ingredient_id AS domestic_pepper_id
+          FROM app.serving_scope ss JOIN page p ON p.id = ss.restaurant_id CROSS JOIN kimchi k
+          LEFT JOIN current_origins cabbage ON cabbage.scope_id = ss.id
+            AND cabbage.ingredient_id = k.cabbage_id AND cabbage.classification = 'DOMESTIC'
+          LEFT JOIN current_origins pepper ON pepper.scope_id = ss.id
+            AND pepper.ingredient_id = k.pepper_id AND pepper.classification = 'DOMESTIC'
+          WHERE %s
+          ORDER BY ss.restaurant_id, (cabbage.id IS NOT NULL AND pepper.id IS NOT NULL) DESC,
+              (cabbage.id IS NOT NULL) DESC, (pepper.id IS NOT NULL) DESC, ss.id
+        )
+        """
+        .formatted(scopes);
+  }
+
   String scopePredicate(int groupIndex) {
     var group = request.groups().get(groupIndex);
     var sql = new StringBuilder("ss.scope_precision = 'SPECIFIC_ITEM' AND ss.food_kind = 'KIMCHI'");

@@ -832,6 +832,13 @@
             "format": "double",
             "type": "number"
           },
+          "markerIngredientIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "matchedScopes": {
             "items": {
               "$ref": "#/components/schemas/MatchedScope"

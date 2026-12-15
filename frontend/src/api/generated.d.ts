@@ -1032,6 +1032,7 @@ export interface components {
             latitude?: number;
             /** Format: double */
             longitude?: number;
+            markerIngredientIds?: string[];
             matchedScopes?: components["schemas"]["MatchedScope"][];
             name?: string;
         };

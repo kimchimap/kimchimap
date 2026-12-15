@@ -37,3 +37,5 @@ PR #14~#23을 dev에 병합했다. 최근 병합 기준은 9905250acfda53edf386f
 협회 인증점 사이트의 자동 대량 수집 제한은 [소스 조사 장부](../../data-sources.md)에 기록했다. 출처 안내에서 방문자가 협회 지정업소를 직접 조회할 수 있다.
 
 2026-12-15 후속 작업에서 쓰이지 않는 자원의 주기 삭제를 넓혔다. [작업 결과](../completed/unused-resource-cleanup.md)와 [보존 결정](../../decisions/0019-unused-resource-retention.md)에 대상·기간·남은 결정을 기록했다.
+
+2026-12-16 후속 작업에서 지도 핀을 재료별로 나눴다. [작업 결과](../completed/ingredient-markers.md)와 [재료별 지도 핀 결정](../../decisions/0020-ingredient-markers.md)에 응답 필드·대표 품목 규칙·남은 결정을 기록했다.
