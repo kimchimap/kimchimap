@@ -27,15 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
   @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
-  private static final Path MEDIA_ROOT;
-
-  static {
-    try {
-      MEDIA_ROOT = Files.createTempDirectory("kimchimap-test-media-");
-    } catch (Exception exception) {
-      throw new ExceptionInInitializerError(exception);
-    }
-  }
+  private static final Path MEDIA_ROOT = temporaryMediaRoot("kimchimap-test-media-");
 
   @DynamicPropertySource
   static void mediaRoot(DynamicPropertyRegistry properties) {

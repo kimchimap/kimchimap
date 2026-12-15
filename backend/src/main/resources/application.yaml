@@ -56,6 +56,13 @@ app:
     session-lifetime: ${SESSION_MAX_LIFETIME:14d}
   media:
     root: ${MEDIA_ROOT:.local/media}
+    cleanup-delay: PT1H
+    cleanup:
+      batch-size: 100
+      temporary-retention: PT24H
+      orphan-retention: P7D
+      closed-evidence-retention: P30D
+      withdrawn-member-retention: P30D
   search:
     cursor-secret: ${SEARCH_CURSOR_SECRET:}
   ingestion:
