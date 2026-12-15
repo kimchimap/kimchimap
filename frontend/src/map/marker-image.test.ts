@@ -47,10 +47,15 @@ it("핀마다 몸통 색과 재료 그림이 함께 달라진다", () => {
 
 it("국내산 재료가 없는 가게는 재료 그림 없는 회색 핀으로 그린다", () => {
   const neutral = markerSource("none");
-  expect(svg(neutral)).toContain('fill="#25282d"');
+  expect(svg(neutral)).toContain('fill="#646a73"');
   expect(svg(neutral)).not.toMatch(/#2c7a34|#d93d27/);
   expect(draws(neutral, cabbageShapes)).toBe(false);
   expect(draws(neutral, pepperShapes)).toBe(false);
+});
+
+it("제보할 위치 핀은 재료 색을 쓰지 않는다", () => {
+  expect(svg(markerSource("picked"))).toContain('fill="#25282d"');
+  expect(svg(markerSource("picked"))).not.toMatch(/#2c7a34|#d93d27/);
 });
 
 it("핀 이름과 범례는 재료를 한국어로 알려 준다", () => {

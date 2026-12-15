@@ -5,10 +5,11 @@ import type { KakaoMaps } from "./sdk";
 export type ShopMarkerKind = "cabbage" | "pepper" | "both" | "none";
 type MarkerKind = ShopMarkerKind | "picked";
 
-// styles.css의 --leaf-deep, --pepper, --ink와 같은 값이다. 이미지 안에서는 CSS 변수를 읽지 못한다.
+// styles.css의 --leaf-deep, --pepper, --ink, --ink-soft와 같은 값이다. 이미지 안에서는 CSS 변수를 읽지 못한다.
 const leaf = "#2c7a34";
 const red = "#d93d27";
 const ink = "#25282d";
+const gray = "#646a73";
 const pin =
   "M20 46c-1.2 0-2-.6-3-1.8C9 35 3 28 3 19a17 17 0 0 1 34 0c0 9-6 16-14 25.2-1 1.2-1.8 1.8-3 1.8z";
 
@@ -43,8 +44,8 @@ const bodies: Record<MarkerKind, string> = {
   cabbage: `<path d="${pin}" fill="${leaf}"/>`,
   pepper: `<path d="${pin}" fill="${red}"/>`,
   both: `<clipPath id="right"><path d="M20 0h20v48H20z"/></clipPath><path d="${pin}" fill="${leaf}"/><path d="${pin}" fill="${red}" clip-path="url(#right)"/>`,
-  none: `<path d="${pin}" fill="${ink}"/>`,
-  picked: `<path d="${pin}" fill="${leaf}"/>`,
+  none: `<path d="${pin}" fill="${gray}"/>`,
+  picked: `<path d="${pin}" fill="${ink}"/>`,
 };
 const circle = '<circle cx="20" cy="19" r="13" fill="#fff"/>';
 const faces: Record<MarkerKind, string> = {
