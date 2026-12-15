@@ -23,6 +23,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
   private static final UUID CABBAGE = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+  @org.springframework.test.context.DynamicPropertySource
+  static void imageStorage(org.springframework.test.context.DynamicPropertyRegistry properties) {
+    String root = temporaryMediaRoot("kimchimap-feedback-test-").toString();
+    properties.add("app.media.root", () -> root);
+  }
+
   @Autowired MemberService members;
   @Autowired SessionService sessions;
   @Autowired JwtService jwt;

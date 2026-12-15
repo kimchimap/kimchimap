@@ -31,7 +31,7 @@ origin_record 날짜는 observed_at(실제 관찰), source_updated_at(원문 갱
 
 불변 원산지 revision과 publication 포인터를 분리한다. 협회 지정, 표시판 관찰, 제보 접수, 납품 검증은 별개 evidence 종류다. 지정만으로 ingredient 행을 추론 생성하지 않는다. 업소에 isDomesticKimchi boolean만 두는 모델은 금지한다.
 
-삭제: 탈퇴는 세션 폐기와 식별정보 최소화, 공개 근거의 보존 필요성·보유기간은 출시 전 결정한다. 개인정보 포함 증빙은 공개 권한과 원본 보관 권한을 분리하고 감사 이력을 임의 삭제하지 않는다.
+삭제: 탈퇴는 세션 폐기와 식별정보 최소화, 공개 근거의 보존 필요성·보유기간은 출시 전 결정한다. 더는 쓰이지 않는 비공개 사진의 주기 삭제는 아래 V19를 따른다. 개인정보 포함 증빙은 공개 권한과 원본 보관 권한을 분리하고 감사 이력을 임의 삭제하지 않는다.
 
 ## 업소 연락처
 
@@ -63,3 +63,6 @@ V17은 과거 일반음식점 소스만 연결된 미사용 업소를 제거한�
 
 ## 업소 정정 이력 (V18)
 restaurant_correction은 업소·행위자·이전 버전·변경 전후 JSON 스냅샷·사유·시각을 불변 저장한다. 변경한 필드만 restaurant_manual_override에 보호한다. 전화가 바뀌면 ADMIN_CORRECTION 출처로 표시하고, 변경하지 않은 전화 출처와 좌표 확인 상태를 보존한다. 폐업은 공개 제외, 재개는 원산지 공개 조건을 여전히 충족해야 한다. 정정은 원산지 인증 날짜를 갱신하지 않는다.
+
+## 비공개 사진 보존 (V19)
+media.state에 PURGING·PURGED를 추가하고 purged_at을 둔다. PURGED는 원본·정제본 파일을 지운 뒤 남기는 기록이며 purged_at은 그 상태에서만 값이 있다. 불변 report_media·information_report_media가 가리키는 행은 삭제하지 않으므로 제출본과 검토 이력의 참조가 유지된다. 삭제 후보 조회를 위해 비공개 ATTACHED·PURGING 부분 인덱스, information_report_media의 사진 참조 인덱스, member_security_history의 회원별 인덱스를 추가했다. 탈퇴 시각은 불변 보안 이력의 탈퇴 기록에서 읽고 회원 테이블에 새 열을 두지 않는다. 대상과 기간은 [보존 결정](decisions/0019-unused-resource-retention.md)에 있다.
