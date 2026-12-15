@@ -1,0 +1,99 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../api/client";
+import { MemberGate } from "./MemberGate";
+import { logout, withdrawAccount } from "./session";
+
+type Action = "logout-all" | "withdraw";
+export function AccountPage() {
+  const [completed, setCompleted] = useState<Action | null>(null);
+  return (
+    <main id="main-content">
+      <h1>계정 관리</h1>
+      {completed ? (
+        <section role="status">
+          <h2>
+            {completed === "withdraw"
+              ? "탈퇴했어요"
+              : "모든 기기에서 로그아웃했어요"}
+          </h2>
+          <Link to="/">지도로 돌아가기</Link>
+        </section>
+      ) : (
+        <MemberGate>
+          <AccountControls onComplete={setCompleted} />
+        </MemberGate>
+      )}
+    </main>
+  );
+}
+function AccountControls({
+  onComplete,
+}: {
+  onComplete: (action: Action) => void;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState<Action | null>(null);
+  const [error, setError] = useState("");
+  async function perform(action: Action) {
+    if (pending || (action === "withdraw" && !confirmed)) return;
+    setPending(action);
+    setError("");
+    try {
+      if (action === "withdraw") await withdrawAccount();
+      else await logout(true);
+      onComplete(action);
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.status === 401
+          ? "로그인이 만료됐어요. 다시 로그인해서 계정 상태를 확인해 주세요."
+          : "처리됐는지 확인하지 못했어요. 아직 끝나지 않았을 수 있으니 다시 시도하거나, 다시 로그인해서 확인해 주세요.",
+      );
+    } finally {
+      setPending(null);
+    }
+  }
+  return (
+    <>
+      <section>
+        <h2>로그인 기기 관리</h2>
+        <p>지금 쓰는 기기를 포함해 모든 기기에서 로그아웃해요.</p>
+        <button
+          disabled={pending !== null}
+          onClick={() => void perform("logout-all")}
+        >
+          {pending === "logout-all" ? "로그아웃 중…" : "모든 기기에서 로그아웃"}
+        </button>
+      </section>
+      <section>
+        <h2>회원 탈퇴</h2>
+        <p>
+          탈퇴하면 모든 기기에서 로그아웃되고 이 계정으로 다시 로그인할 수
+          없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
+          삭제되지 않아요.
+        </p>
+        <p>
+          아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
+          요청할지는 출시 전에 정할게요.
+        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={confirmed}
+            disabled={pending !== null}
+            onChange={(event) => setConfirmed(event.target.checked)}
+          />
+          계정을 더 이상 쓸 수 없고, 기존 근거와 검수 이력은 남는다는 걸
+          확인했어요.
+        </label>
+        <button
+          disabled={!confirmed || pending !== null}
+          onClick={() => void perform("withdraw")}
+        >
+          {pending === "withdraw" ? "탈퇴 처리 중…" : "회원 탈퇴"}
+        </button>
+      </section>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

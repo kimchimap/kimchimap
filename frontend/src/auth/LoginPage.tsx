@@ -1,0 +1,49 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { restoreSession, sessionSnapshot, subscribeSession } from "./session";
+
+export function LoginPage() {
+  const [parameters] = useSearchParams();
+  return (
+    <main id="main-content">
+      <h1>국산김치맵 로그인</h1>
+      <p>
+        카카오로 로그인하면 가게에 좋아요를 누르고 원산지를 제보할 수 있어요.
+      </p>
+      {parameters.has("error") && (
+        <p role="alert">로그인하지 못했어요. 다시 시도해 주세요.</p>
+      )}
+      <a className="login-button" href="/api/v1/auth/login/kakao">
+        카카오로 로그인
+      </a>
+      <p>로그인할 때 카카오 회원 식별 정보만 사용해요.</p>
+      <Link to="/">로그인 없이 둘러보기</Link>
+    </main>
+  );
+}
+
+export function AuthCompletePage() {
+  const navigate = useNavigate();
+  const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
+  useEffect(() => {
+    void restoreSession();
+  }, []);
+  useEffect(() => {
+    if (session.status === "authenticated")
+      void navigate("/", { replace: true });
+  }, [session.status, navigate]);
+  const failed = ["anonymous", "expired", "unavailable"].includes(
+    session.status,
+  );
+  return (
+    <main id="main-content">
+      <h1>로그인 확인</h1>
+      <p role="status">
+        {failed
+          ? "로그인됐는지 확인하지 못했어요. 다시 로그인해 주세요."
+          : "로그인하고 있어요."}
+      </p>
+      {failed && <Link to="/login">로그인으로 돌아가기</Link>}
+    </main>
+  );
+}
