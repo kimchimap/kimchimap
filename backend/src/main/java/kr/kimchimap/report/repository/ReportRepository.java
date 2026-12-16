@@ -15,6 +15,8 @@ public class ReportRepository {
       UUID id,
       UUID ownerId,
       UUID restaurantId,
+      String restaurantName,
+      String restaurantAddress,
       UUID currentRevisionId,
       String state,
       long version,
@@ -122,8 +124,12 @@ public class ReportRepository {
   public Optional<Row> find(UUID id, boolean lock) {
     return jdbc.sql(
             """
-        SELECT r.id,r.owner_id,r.restaurant_id,r.current_revision_id,r.state,r.version,r.created_at,r.updated_at,v.created_at submitted_at,v.body::text
-        FROM app.report r JOIN app.report_revision v ON v.id=r.current_revision_id WHERE r.id=:id
+        SELECT r.id,r.owner_id,r.restaurant_id,
+          COALESCE(p.name,v.body->'newRestaurant'->>'name') restaurant_name,
+          COALESCE(p.address,v.body->'newRestaurant'->>'address') restaurant_address,
+          r.current_revision_id,r.state,r.version,r.created_at,r.updated_at,v.created_at submitted_at,v.body::text
+        FROM app.report r JOIN app.report_revision v ON v.id=r.current_revision_id
+          LEFT JOIN app.restaurant p ON p.id=r.restaurant_id WHERE r.id=:id
         """
                 + (lock ? " FOR UPDATE OF r" : ""))
         .param("id", id)

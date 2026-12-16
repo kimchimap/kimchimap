@@ -1292,8 +1292,10 @@ export interface components {
             createdAt?: string;
             /** Format: uuid */
             id?: string;
+            restaurantAddress?: string;
             /** Format: uuid */
             restaurantId?: string;
+            restaurantName?: string;
             reviews?: components["schemas"]["ReportReviewHistory"][];
             state?: string;
             submission?: components["schemas"]["ReportSubmission"];

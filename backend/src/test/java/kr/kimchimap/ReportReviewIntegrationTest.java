@@ -51,6 +51,15 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     var created = request("POST", "/api/v1/reports", owner, body, key);
     assertThat(created.statusCode()).isEqualTo(201);
     String id = json.readTree(created.body()).path("id").asString();
+    for (var view :
+        List.of(
+            json.readTree(created.body()),
+            json.readTree(request("GET", "/api/v1/reports/" + id, owner, null, null).body()),
+            json.readTree(
+                request("GET", "/api/v1/admin/reports/" + id, admin, null, null).body()))) {
+      assertThat(view.path("restaurantName").asString()).isEqualTo("가상 테스트 제보 업소 " + restaurant);
+      assertThat(view.path("restaurantAddress").asString()).isEqualTo("테스트 주소");
+    }
     assertThat(
             json.readTree(request("POST", "/api/v1/reports", owner, body, key).body())
                 .path("id")
@@ -368,6 +377,12 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                 "SELECT count(*) FROM app.restaurant WHERE name=?", Integer.class, name))
         .isZero();
     assertThat(request("GET", "/api/v1/reports", owner, null, null).body()).contains(name);
+    var pending = json.readTree(request("GET", "/api/v1/reports/" + id, owner, null, null).body());
+    assertThat(
+            pending.path("restaurantId").isMissingNode() || pending.path("restaurantId").isNull())
+        .isTrue();
+    assertThat(pending.path("restaurantName").asString()).isEqualTo(name);
+    assertThat(pending.path("restaurantAddress").asString()).isEqualTo("테스트 서울 주소");
     var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
     assertThat(
             request("POST", "/api/v1/admin/reports/" + id + "/reviews", admin, decision, null)
@@ -381,6 +396,9 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     var approved =
         request("POST", "/api/v1/admin/reports/" + id + "/reviews", admin, decision, null);
     assertThat(approved.statusCode()).isEqualTo(200);
+    assertThat(json.readTree(approved.body()).path("restaurantName").asString()).isEqualTo(name);
+    assertThat(json.readTree(approved.body()).path("restaurantAddress").asString())
+        .isEqualTo("테스트 서울 주소");
     UUID restaurant =
         jdbc.queryForObject(
             "SELECT restaurant_id FROM app.report WHERE id=?", UUID.class, UUID.fromString(id));
