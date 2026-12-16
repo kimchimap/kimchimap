@@ -40,7 +40,9 @@ gh variable set DEPLOY_ARCH --repo kimchimap/kimchimap --body arm64
 | --- | --- | --- | --- | --- | --- |
 | `PROD_HOST` | secret | 필수 | 운영 서버의 공인 IP 또는 호스트 이름 | `203.0.113.10` | 사용자 |
 | `PROD_SSH_USER` | secret | 필수 | SSH 접속 계정. Docker를 실행할 수 있어야 한다 | `ubuntu` 또는 `opc` | 사용자 |
-| `PROD_SSH_PASSWORD` | secret | 필수 | 위 계정의 SSH 비밀번호 | 길고 무작위인 문자열 | 사용자 |
+| `PROD_SSH_KEY` | secret | 키와 비밀번호 중 하나 이상 | 위 계정으로 접속하는 SSH 개인 키 파일 전체(`.pub`가 아닌 쪽). 있으면 키로 먼저 인증한다 | 첫 줄에 `PRIVATE KEY`가 들어 있는 파일 | 사용자(아래 절차) |
+| `PROD_SSH_PASSWORD` | secret | 키와 비밀번호 중 하나 이상 | 위 계정의 비밀번호. 키 인증 뒤 서버가 비밀번호를 더 요구하면 이 값으로 답하고, 키가 없으면 이 값만으로 접속한다 | 길고 무작위인 문자열 | 사용자 |
+| `PROD_SSH_KEY_PASSPHRASE` | secret | 선택 | 개인 키에 걸린 암호. 없으면 키 암호를 물을 때 `PROD_SSH_PASSWORD`로 답한다 | 키를 만들 때 정한 암호 | 사용자 |
 | `PROD_SSH_PORT` | secret | 선택 | SSH 포트. 없으면 22 | `22` | 사용자 |
 | `PROD_SSH_KNOWN_HOSTS` | secret | 선택(권장) | 서버 호스트 키. 있으면 엄격 검사, 없으면 처음 본 키를 받아들이고 경고한다 | `203.0.113.10 ssh-ed25519 AAAA…` | 사용자(아래 절차) |
 | `GHCR_USERNAME` | secret | 필수 | 서버가 이미지를 받을 때 쓰는 GitHub 계정 이름 | `octocat` | 사용자 |
@@ -79,7 +81,14 @@ secrets가 하나라도 없으면 workflow가 초반의 `필요한 secrets 확�
 6. 호스트 키 등록(권장): 서버에서 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`로 지문을 확인하고, 내 컴퓨터에서 `ssh-keyscan -p 22 -t ed25519 <서버 주소> > known_hosts.txt`의 지문이 같은지 비교한 뒤 `gh secret set PROD_SSH_KNOWN_HOSTS --repo kimchimap/kimchimap < known_hosts.txt`로 등록한다. 등록하지 않으면 첫 접속에서 중간자가 끼어들어도 알 수 없다.
 7. 첫 배포: secrets를 모두 넣은 뒤 Actions의 `deploy` workflow를 `force_all`을 켜고 수동 실행한다. 세 이미지를 모두 만들고 서버 전용 비밀과 DB를 처음 초기화한다.
 
-SSH 비밀번호 접속은 사용자 지시에 따른 방식이다. 키 접속보다 추측 공격에 약하므로 길고 무작위인 비밀번호를 쓰고, 여유가 생기면 배포 전용 키로 바꾸는 것을 권한다.
+SSH 접속은 서버 설정에 맞춰 세 가지로 동작한다. `PROD_SSH_KEY`만 있으면 키로, `PROD_SSH_PASSWORD`만 있으면 비밀번호로, 둘 다 있으면 키로 먼저 인증한 뒤 서버가 요구하는 비밀번호를 이어서 답한다. 서버가 키를 먼저 확인하는데 비밀번호만 등록하면 `Permission denied (publickey)`로 실패한다(2026-12-16 첫 배포에서 확인). 이때는 키를 등록한다. ssh가 묻는 값은 러너 임시 폴더의 응답 스크립트가 환경 변수에서 읽어 답하고, 키 파일과 응답 스크립트는 단계가 끝나면 지운다.
+
+- 배포 전용 키 만들기(내 컴퓨터): `ssh-keygen -t ed25519 -C kimchimap-deploy -f kimchimap_deploy`. 키 암호를 정했으면 `PROD_SSH_KEY_PASSPHRASE`도 등록한다.
+- 서버에 공개 키 등록: `ssh-copy-id -i kimchimap_deploy.pub <계정>@<서버 주소>` 또는 `kimchimap_deploy.pub`의 한 줄을 서버의 `~/.ssh/authorized_keys`에 덧붙인다.
+- 개인 키를 secret으로 등록: `gh secret set PROD_SSH_KEY --repo kimchimap/kimchimap < kimchimap_deploy`
+- 등록한 뒤 내 컴퓨터의 `kimchimap_deploy` 파일은 안전한 곳에 두거나 지운다. 저장소에 넣지 않는다.
+
+인스턴스를 만들 때 받은 기존 키를 그대로 등록해도 되지만, 배포 전용 키를 따로 두면 유출됐을 때 그 키만 지우면 된다. 비밀번호 접속은 키보다 추측 공격에 약하므로 서버 설정을 바꿔 가며 쓰는 것은 권하지 않는다.
 
 ## 배포 흐름
 

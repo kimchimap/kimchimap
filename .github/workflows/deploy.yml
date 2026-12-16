@@ -89,6 +89,7 @@ jobs:
         env:
           PROD_HOST: ${{ secrets.PROD_HOST }}
           PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
           PROD_SSH_PASSWORD: ${{ secrets.PROD_SSH_PASSWORD }}
           GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
@@ -104,9 +105,10 @@ jobs:
         run: |
           set -euo pipefail
           missing=""
-          for name in PROD_HOST PROD_SSH_USER PROD_SSH_PASSWORD GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET KAKAO_JAVASCRIPT_KEY DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL; do
+          for name in PROD_HOST PROD_SSH_USER GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET KAKAO_JAVASCRIPT_KEY DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
+          if [ -z "$PROD_SSH_KEY" ] && [ -z "$PROD_SSH_PASSWORD" ]; then missing="$missing PROD_SSH_KEY(또는 PROD_SSH_PASSWORD)"; fi
           if [ -n "$missing" ]; then
             echo "::error::등록되지 않은 GitHub secrets:$missing (docs/deployment.md의 표를 확인하세요)"
             exit 1
@@ -179,6 +181,8 @@ jobs:
       - name: 서버에서 바뀐 서비스만 교체
         env:
           SSHPASS: ${{ secrets.PROD_SSH_PASSWORD }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KEY_PASSPHRASE: ${{ secrets.PROD_SSH_KEY_PASSPHRASE }}
           PROD_HOST: ${{ secrets.PROD_HOST }}
           PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
           PROD_SSH_PORT: ${{ secrets.PROD_SSH_PORT }}
@@ -201,9 +205,29 @@ jobs:
           case "${PROD_SSH_PORT:-22}${KEEP_IMAGES:-3}" in
             *[!0-9]*) echo "::error::PROD_SSH_PORT와 KEEP_IMAGES는 숫자여야 합니다."; exit 1 ;;
           esac
-          command -v sshpass >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }
           install -d -m 700 "$HOME/.ssh"
-          options=(-p "${PROD_SSH_PORT:-22}" -o PubkeyAuthentication=no -o "PreferredAuthentications=password,keyboard-interactive" -o NumberOfPasswordPrompts=1 -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR)
+          key_file="$RUNNER_TEMP/deploy_key"
+          askpass_file="$RUNNER_TEMP/deploy_askpass"
+          trap 'rm -f "$key_file" "$askpass_file"' EXIT
+          # ssh가 묻는 값은 화면 대신 이 스크립트가 환경 변수에서 답한다: 키 암호를 물으면 키 암호를, 그 밖에는 계정 비밀번호를.
+          # shellcheck disable=SC2016 # 응답 스크립트 안의 변수는 ssh가 스크립트를 부를 때 풀려야 한다.
+          ( umask 077; printf '%s\n' '#!/bin/sh' 'case "$1" in *[Pp]assphrase*) printf "%s\n" "${PROD_SSH_KEY_PASSPHRASE:-$SSHPASS}" ;; *) printf "%s\n" "$SSHPASS" ;; esac' > "$askpass_file" )
+          chmod 700 "$askpass_file"
+          export SSH_ASKPASS="$askpass_file" SSH_ASKPASS_REQUIRE=force
+          options=(-p "${PROD_SSH_PORT:-22}" -o NumberOfPasswordPrompts=1 -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR)
+          # 키가 있으면 키로 먼저 인증하고, 서버가 비밀번호를 더 요구하면 이어서 답한다. 키가 없으면 비밀번호만 쓴다.
+          if [ -n "$PROD_SSH_KEY" ]; then
+            ( umask 077; printf '%s\n' "$PROD_SSH_KEY" | tr -d '\r' > "$key_file" )
+            if ! head -n 1 "$key_file" | grep -q '^-----BEGIN .*PRIVATE KEY-----$'; then
+              echo "::error::PROD_SSH_KEY가 개인 키 파일 모양이 아닙니다. 파일 전체를 등록하세요(docs/deployment.md)."
+              exit 1
+            fi
+            options+=(-i "$key_file" -o IdentitiesOnly=yes -o "PreferredAuthentications=publickey,password,keyboard-interactive")
+          else
+            options+=(-o PubkeyAuthentication=no -o "PreferredAuthentications=password,keyboard-interactive")
+          fi
+          # shellcheck disable=SC2029 # 서버로 보낼 명령은 러너에서 완성해 넘긴다.
+          remote() { ssh "${options[@]}" "$@"; }
           if [ -n "$PROD_SSH_KNOWN_HOSTS" ]; then
             printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
             options+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/known_hosts")
@@ -212,15 +236,14 @@ jobs:
             options+=(-o StrictHostKeyChecking=accept-new)
           fi
           target="$PROD_SSH_USER@$PROD_HOST"
-          # 비밀번호는 SSHPASS 환경 변수로만 전달한다(sshpass -e).
           tar -C infra/prod -cf - compose.yaml deploy.sh \
-            | sshpass -e ssh "${options[@]}" "$target" 'mkdir -p kimchimap && chmod 700 kimchimap && tar -C kimchimap -xf - && chmod 700 kimchimap/deploy.sh'
+            | remote "$target" 'mkdir -p kimchimap && chmod 700 kimchimap && tar -C kimchimap -xf - && chmod 700 kimchimap/deploy.sh'
           arguments="deploy --tag $GITHUB_SHA --arch ${DEPLOY_ARCH:-arm64} --services '$SERVICES'"
           if [ "$RECONCILE" = true ]; then arguments="$arguments --reconcile"; fi
           # 서버로 넘기는 값은 명령 인자가 아니라 표준 입력으로 보낸다.
           for name in GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL; do
             printf '%s=%s\n' "$name" "$(printf '%s' "${!name}" | base64 -w0)"
-          done | sshpass -e ssh "${options[@]}" "$target" "IMAGE_PREFIX='$(printf '%s' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')' KEEP_IMAGES='${KEEP_IMAGES:-3}' bash kimchimap/deploy.sh $arguments"
+          done | remote "$target" "IMAGE_PREFIX='$(printf '%s' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')' KEEP_IMAGES='${KEEP_IMAGES:-3}' bash kimchimap/deploy.sh $arguments"
 
   notify:
     name: Discord 알림
