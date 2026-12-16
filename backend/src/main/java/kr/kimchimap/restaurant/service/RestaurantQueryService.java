@@ -46,7 +46,7 @@ public class RestaurantQueryService {
             .orElseThrow(
                 () ->
                     new ApiException(
-                        HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 업소를 찾을 수 없습니다."));
+                        HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 가게를 찾을 수 없습니다."));
     var scopes = repository.findScopes(id);
     var claims = repository.findPublicClaims(id, asOf);
     var designations = repository.findDesignations(id);

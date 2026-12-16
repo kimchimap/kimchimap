@@ -67,7 +67,7 @@ public class RestaurantImportService {
         throw new ApiException(
             HttpStatus.CONFLICT,
             "RESTAURANT_SOURCE_CONFLICT",
-            "대상 업소에 같은 출처의 다른 식별자가 있거나 공개 업소가 아닙니다.");
+            "대상 가게에 같은 출처의 다른 식별자가 있거나 공개 가게가 아닙니다.");
       repository.attach(id, source, row);
       repository.update(id, source, row);
     }

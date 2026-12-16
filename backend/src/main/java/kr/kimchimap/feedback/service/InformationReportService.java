@@ -47,7 +47,7 @@ public class InformationReportService {
       return view(previous.get());
     }
     if (!reports.published(input.restaurantId()))
-      throw error(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 업소를 찾을 수 없습니다.");
+      throw error(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 가게를 찾을 수 없습니다.");
     if (new HashSet<>(input.mediaIds()).size() != input.mediaIds().size())
       throw error(HttpStatus.BAD_REQUEST, "INVALID_INFORMATION_REPORT", "첨부 사진은 중복할 수 없습니다.");
     if (reports.recentCount(owner) >= 20)
@@ -116,7 +116,7 @@ public class InformationReportService {
         throw error(
             HttpStatus.BAD_REQUEST,
             "INVALID_INFORMATION_REPORT_RESOLUTION",
-            "신고한 업소의 원산지만 정정할 수 있습니다.");
+            "신고한 가게의 원산지만 정정할 수 있습니다.");
       origins.correct(actor, input.correction());
     }
     if (input.restaurantCorrection() != null) {
@@ -124,7 +124,7 @@ public class InformationReportService {
         throw error(
             HttpStatus.BAD_REQUEST,
             "INVALID_INFORMATION_REPORT_RESOLUTION",
-            "처리 완료할 신고만 업소 정정을 함께 반영할 수 있습니다.");
+            "처리 완료할 신고만 가게 정정을 함께 반영할 수 있습니다.");
       restaurants.correct(actor, row.restaurantId(), input.restaurantCorrection());
     }
     reports.resolve(id, actor, input);

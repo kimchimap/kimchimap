@@ -16,8 +16,8 @@ export const usages: Record<string, string> = {
 };
 export const classifications: Record<string, string> = {
   DOMESTIC: "국내산",
-  IMPORTED_SPECIFIED: "수입산 · 국가 명시",
-  IMPORTED_UNSPECIFIED: "수입산 · 국가 미표기",
+  IMPORTED_SPECIFIED: "수입산 (국가 명시)",
+  IMPORTED_UNSPECIFIED: "수입산 (국가 미표기)",
   MIXED: "혼합",
   UNKNOWN: "미확인",
 };

@@ -63,7 +63,7 @@ public class DesignationService {
     var input = request.designation();
     if (!row.restaurantId().equals(input.restaurantId())
         || !row.sourceId().equals(input.sourceId())
-        || !row.externalId().equals(input.externalId())) throw invalid("업소·출처·외부 식별자는 변경할 수 없습니다.");
+        || !row.externalId().equals(input.externalId())) throw invalid("가게·출처·외부 식별자는 변경할 수 없습니다.");
     validate(input);
     repository.update(id, input);
     repository.revision(
@@ -77,7 +77,7 @@ public class DesignationService {
           HttpStatus.CONFLICT,
           "DESIGNATION_PERMISSION_REQUIRED",
           "지정 정보의 수집·저장·재게시 허가가 확인된 소스가 필요합니다.");
-    if (!repository.restaurantExists(input.restaurantId())) throw invalid("공개 업소를 선택해 주세요.");
+    if (!repository.restaurantExists(input.restaurantId())) throw invalid("공개 가게를 선택해 주세요.");
     if (input.designatedOn() != null
         && (input.expiresOn() != null && input.expiresOn().isBefore(input.designatedOn())
             || input.cancelledOn() != null && input.cancelledOn().isBefore(input.designatedOn())))
