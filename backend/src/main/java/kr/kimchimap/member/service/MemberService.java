@@ -3,8 +3,10 @@ package kr.kimchimap.member.service;
 import java.util.Set;
 import java.util.UUID;
 import kr.kimchimap.global.web.ApiException;
+import kr.kimchimap.member.dto.MemberChange;
 import kr.kimchimap.member.dto.MemberIdentity;
 import kr.kimchimap.member.repository.MemberRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,16 +14,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MemberService {
   private final MemberRepository repository;
+  private final ApplicationEventPublisher events;
 
-  public MemberService(MemberRepository repository) {
+  public MemberService(MemberRepository repository, ApplicationEventPublisher events) {
     this.repository = repository;
+    this.events = events;
   }
 
   @Transactional
   public MemberIdentity loginWithVerifiedKakaoSubject(String subject) {
     if (subject == null || subject.isBlank() || subject.length() > 200)
       throw new IllegalArgumentException("유효한 공급자 식별자가 필요합니다.");
-    return active(repository.findOrCreate(subject));
+    var registration = repository.findOrCreate(subject);
+    if (registration.created())
+      events.publishEvent(new MemberChange(MemberChange.Kind.JOINED, registration.member().id()));
+    return active(registration.member());
+  }
+
+  @Transactional(readOnly = true)
+  public long countExcludingWithdrawn() {
+    return repository.countExcludingWithdrawn();
   }
 
   @Transactional(readOnly = true)
@@ -38,6 +50,8 @@ public class MemberService {
         || actor == null
         || actor.isBlank()) throw new IllegalArgumentException("권한 변경의 상태·실행자·사유가 필요합니다.");
     repository.changeSecurity(id, role, status, reason, actor);
+    if (status.equals("WITHDRAWN"))
+      events.publishEvent(new MemberChange(MemberChange.Kind.WITHDRAWN, id));
   }
 
   private MemberIdentity active(MemberIdentity member) {

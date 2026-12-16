@@ -1,0 +1,291 @@
+# main 배포. 바뀐 쪽(백엔드·프론트·DB 이미지·운영 구성)만 검사하고 이미지로 만들어 재배포한다.
+# 설명과 필요한 secrets·variables는 docs/deployment.md, 허용 범위는 tools/harness/workflow_policy.py.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: 바뀐 것과 상관없이 세 이미지를 모두 다시 만들어 배포한다(최초 배포·서버 교체)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  changes:
+    name: 바뀐 범위 계산
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      images: ${{ steps.diff.outputs.images }}
+      services: ${{ steps.diff.outputs.services }}
+      reconcile: ${{ steps.diff.outputs.reconcile }}
+      deploy: ${{ steps.diff.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 마지막으로 성공한 배포와 비교
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_ALL: ${{ inputs.force_all }}
+        run: |
+          set -euo pipefail
+          # 직전 커밋이 아니라 마지막으로 성공한 실행과 비교한다. 실패한 배포의 변경을 다음 실행이 빠뜨리지 않는다.
+          base=""
+          if [ "$FORCE_ALL" != "true" ]; then
+            base="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')"
+          fi
+          api=false; web=false; db=false; reconcile=false
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null && git merge-base --is-ancestor "$base" HEAD; then
+            echo "비교 기준: $base"
+            while IFS= read -r path; do
+              case "$path" in
+                .dockerignore) api=true; web=true; db=true ;;
+                backend/*) api=true ;;
+                frontend/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml) web=true ;;
+                infra/prod/db/* | infra/init-roles.sh) db=true ;;
+                infra/prod/compose.yaml | infra/prod/deploy.sh) reconcile=true ;;
+              esac
+            done < <(git diff --name-only "$base" HEAD)
+          else
+            echo "비교할 성공 기록이 없거나 전체 배포를 요청해 모두 배포합니다."
+            api=true; web=true; db=true; reconcile=true
+          fi
+          services=""
+          if [ "$db" = true ]; then services="$services db"; fi
+          if [ "$api" = true ]; then services="$services api"; fi
+          if [ "$web" = true ]; then services="$services web"; fi
+          services="${services# }"
+          images="$(printf '%s' "$services" | jq -R -c 'split(" ") | map(select(length > 0))')"
+          deploy=false
+          if [ -n "$services" ] || [ "$reconcile" = true ]; then deploy=true; fi
+          {
+            echo "services=$services"
+            echo "images=$images"
+            echo "reconcile=$reconcile"
+            echo "deploy=$deploy"
+          } >> "$GITHUB_OUTPUT"
+          echo "배포 대상: ${services:-없음} / 운영 구성 반영: $reconcile"
+      - name: 필요한 secrets 확인
+        if: steps.diff.outputs.deploy == 'true'
+        env:
+          PROD_HOST: ${{ secrets.PROD_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_PASSWORD: ${{ secrets.PROD_SSH_PASSWORD }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          PUBLIC_ORIGIN: ${{ secrets.PUBLIC_ORIGIN }}
+          KAKAO_CLIENT_ID: ${{ secrets.KAKAO_CLIENT_ID }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          KAKAO_JAVASCRIPT_KEY: ${{ secrets.KAKAO_JAVASCRIPT_KEY }}
+          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
+          DISCORD_ERROR_WEBHOOK_URL: ${{ secrets.DISCORD_ERROR_WEBHOOK_URL }}
+          DEPLOY_ARCH: ${{ vars.DEPLOY_ARCH }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in PROD_HOST PROD_SSH_USER PROD_SSH_PASSWORD GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET KAKAO_JAVASCRIPT_KEY DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::등록되지 않은 GitHub secrets:$missing (docs/deployment.md의 표를 확인하세요)"
+            exit 1
+          fi
+          case "${DEPLOY_ARCH:-arm64}" in
+            arm64 | amd64) ;;
+            *) echo "::error::variable DEPLOY_ARCH는 arm64 또는 amd64여야 합니다."; exit 1 ;;
+          esac
+
+  images:
+    name: 검사와 이미지 (${{ matrix.service }})
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    # arm64 서버면 GitHub의 ARM 러너에서 에뮬레이션 없이 빌드한다.
+    runs-on: ${{ vars.DEPLOY_ARCH == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.images) }}
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 검사 (백엔드는 컴파일·단위·아키텍처 테스트, 프론트는 타입·린트·단위 테스트)
+        if: matrix.service != 'db'
+        run: |
+          set -euo pipefail
+          case "$SERVICE" in
+            api) docker build --target check -f backend/Dockerfile . ;;
+            web) docker build --target check -f frontend/Dockerfile . ;;
+          esac
+      - name: 이미지 빌드와 push
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          KAKAO_JAVASCRIPT_KEY: ${{ secrets.KAKAO_JAVASCRIPT_KEY }}
+        run: |
+          set -euo pipefail
+          case "$SERVICE" in
+            api) dockerfile=backend/Dockerfile ;;
+            web) dockerfile=frontend/Dockerfile ;;
+            db) dockerfile=infra/prod/db/Dockerfile ;;
+            *) echo "알 수 없는 서비스"; exit 1 ;;
+          esac
+          image="$(printf '%s' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')/kimchimap-$SERVICE:$GITHUB_SHA"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          extra=()
+          if [ "$SERVICE" = web ]; then extra=(--secret "id=kakao_javascript_key,env=KAKAO_JAVASCRIPT_KEY"); fi
+          docker build "${extra[@]}" --build-arg "APP_VERSION=$GITHUB_SHA" -f "$dockerfile" -t "$image" .
+          docker push "$image"
+          docker logout ghcr.io
+
+  deploy:
+    name: 서버 재배포
+    needs: [changes, images]
+    if: ${{ !cancelled() && needs.changes.outputs.deploy == 'true' && (needs.images.result == 'success' || needs.images.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 서버에서 바뀐 서비스만 교체
+        env:
+          SSHPASS: ${{ secrets.PROD_SSH_PASSWORD }}
+          PROD_HOST: ${{ secrets.PROD_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_PORT: ${{ secrets.PROD_SSH_PORT }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          PUBLIC_ORIGIN: ${{ secrets.PUBLIC_ORIGIN }}
+          KAKAO_CLIENT_ID: ${{ secrets.KAKAO_CLIENT_ID }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
+          DISCORD_ERROR_WEBHOOK_URL: ${{ secrets.DISCORD_ERROR_WEBHOOK_URL }}
+          SERVICES: ${{ needs.changes.outputs.services }}
+          RECONCILE: ${{ needs.changes.outputs.reconcile }}
+          DEPLOY_ARCH: ${{ vars.DEPLOY_ARCH }}
+          KEEP_IMAGES: ${{ vars.KEEP_IMAGES }}
+        run: |
+          set -euo pipefail
+          case "${PROD_SSH_PORT:-22}${KEEP_IMAGES:-3}" in
+            *[!0-9]*) echo "::error::PROD_SSH_PORT와 KEEP_IMAGES는 숫자여야 합니다."; exit 1 ;;
+          esac
+          command -v sshpass >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }
+          install -d -m 700 "$HOME/.ssh"
+          options=(-p "${PROD_SSH_PORT:-22}" -o PubkeyAuthentication=no -o "PreferredAuthentications=password,keyboard-interactive" -o NumberOfPasswordPrompts=1 -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR)
+          if [ -n "$PROD_SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+            options+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/known_hosts")
+          else
+            echo "::warning::PROD_SSH_KNOWN_HOSTS가 없어 서버 호스트 키를 처음 본 값으로 받아들입니다. docs/deployment.md의 ssh-keyscan 절차로 등록하세요."
+            options+=(-o StrictHostKeyChecking=accept-new)
+          fi
+          target="$PROD_SSH_USER@$PROD_HOST"
+          # 비밀번호는 SSHPASS 환경 변수로만 전달한다(sshpass -e).
+          tar -C infra/prod -cf - compose.yaml deploy.sh \
+            | sshpass -e ssh "${options[@]}" "$target" 'mkdir -p kimchimap && chmod 700 kimchimap && tar -C kimchimap -xf - && chmod 700 kimchimap/deploy.sh'
+          arguments="deploy --tag $GITHUB_SHA --arch ${DEPLOY_ARCH:-arm64} --services '$SERVICES'"
+          if [ "$RECONCILE" = true ]; then arguments="$arguments --reconcile"; fi
+          # 서버로 넘기는 값은 명령 인자가 아니라 표준 입력으로 보낸다.
+          for name in GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL; do
+            printf '%s=%s\n' "$name" "$(printf '%s' "${!name}" | base64 -w0)"
+          done | sshpass -e ssh "${options[@]}" "$target" "IMAGE_PREFIX='$(printf '%s' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')' KEEP_IMAGES='${KEEP_IMAGES:-3}' bash kimchimap/deploy.sh $arguments"
+
+  notify:
+    name: Discord 알림
+    needs: [changes, images, deploy]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: 결과 알림
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPS_WEBHOOK: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
+          ERROR_WEBHOOK: ${{ secrets.DISCORD_ERROR_WEBHOOK_URL }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          SERVICES: ${{ needs.changes.outputs.services }}
+          RECONCILE: ${{ needs.changes.outputs.reconcile }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          title="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0] | .[0:150]' || true)"
+          send() {
+            # 웹훅 주소가 명령 인자와 로그에 남지 않게 설정을 표준 입력으로 넘긴다.
+            local webhook="$1"
+            shift
+            if [ -z "$webhook" ]; then
+              echo "::warning::Discord 웹훅 secret이 없어 알림을 건너뜁니다."
+              return 0
+            fi
+            printf 'url = "%s"\n' "$webhook" | curl --config - --silent --show-error --fail --max-time 30 --output /dev/null "$@" \
+              || echo "::warning::Discord 알림 전송에 실패했습니다."
+          }
+          payload() { jq -n --arg content "$1" '{content: $content, allowed_mentions: {parse: []}}'; }
+          failed=false
+          for result in "$CHANGES_RESULT" "$IMAGES_RESULT" "$DEPLOY_RESULT"; do
+            if [ "$result" = failure ] || [ "$result" = cancelled ]; then failed=true; fi
+          done
+          if [ "$failed" = true ]; then
+            jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$RUN_ATTEMPT/jobs" --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"' || true)"
+            names="$(printf '%s\n' "$jobs" | cut -f2 | paste -sd ',' - | sed 's/,/, /g')"
+            : > failed.log
+            while IFS="$(printf '\t')" read -r id name; do
+              [ -n "$id" ] || continue
+              printf '===== 실패한 작업: %s =====\n' "$name" >> failed.log
+              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" >> failed.log 2>/dev/null \
+                || echo "(로그를 내려받지 못했습니다. 실행 링크에서 확인하세요.)" >> failed.log
+              printf '\n' >> failed.log
+            done <<< "$jobs"
+            if [ ! -s failed.log ]; then echo "실패한 작업의 로그가 없습니다(취소되었을 수 있습니다)." > failed.log; fi
+            # Discord 첨부 한도 안에서 뒷부분(실패 지점)을 우선 남긴다.
+            if [ "$(wc -c < failed.log)" -gt 7000000 ]; then
+              tail -c 7000000 failed.log > failed.tail && mv failed.tail failed.log
+            fi
+            payload "$(printf '**[배포 실패] 국산김치맵 main**\n실패한 작업: %s\n커밋: %s (%s)\n실행: %s\n로그 원문 전체는 첨부 파일에 있습니다.' "${names:-확인 필요}" "$title" "${GITHUB_SHA:0:7}" "$run_url")" > payload.json
+            send "$ERROR_WEBHOOK" --form "payload_json=<payload.json" --form "files[0]=@failed.log;type=text/plain;filename=deploy-failed-$GITHUB_RUN_ID.log"
+          elif [ "$DEPLOY_RESULT" = success ]; then
+            deployed="${SERVICES:-없음}"
+            if [ "$RECONCILE" = true ]; then deployed="$deployed + 운영 구성"; fi
+            payload "$(printf '**[배포 완료] 국산김치맵 main**\n배포한 것: %s\n커밋: %s (%s)\n실행: %s' "$deployed" "$title" "${GITHUB_SHA:0:7}" "$run_url")" > payload.json
+            send "$OPS_WEBHOOK" --header "Content-Type: application/json" --data-binary @payload.json
+          else
+            echo "배포할 변경이 없어 알림을 보내지 않습니다."
+          fi

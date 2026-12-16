@@ -1,0 +1,26 @@
+# 이미지 빌드에 필요한 소스만 보낸다. 비밀값·로컬 상태·산출물은 제외한다.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!backend/**
+!frontend/**
+!infra/init-roles.sh
+!infra/prod/db/**
+**/.env
+**/.env.*
+**/.local
+**/node_modules
+**/build
+**/dist
+**/.gradle
+**/coverage
+**/playwright-report
+**/test-results
+**/*.pem
+**/*.key
+**/Dockerfile
+**/AGENTS.md
+frontend/tests
+frontend/integration-tests
+frontend/smoke-tests

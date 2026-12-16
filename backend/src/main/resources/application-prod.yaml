@@ -11,6 +11,15 @@ spring:
       host: ${REDIS_HOST}
       password: ${REDIS_PASSWORD}
 server:
+  # 컨테이너 안에서만 열리고 바깥 공개는 리버스 프록시가 맡는다.
+  address: 0.0.0.0
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # 지정한 프록시 한 대가 보낸 전달 헤더만 믿는다. 누락되면 시작하지 않는다.
+      internal-proxies: ${TRUSTED_PROXY_PATTERN}
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
   servlet:
     session:
       cookie:

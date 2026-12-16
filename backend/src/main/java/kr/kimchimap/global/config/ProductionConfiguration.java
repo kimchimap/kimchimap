@@ -22,12 +22,16 @@ public class ProductionConfiguration {
             "JWT_KEY_ID",
             "KAKAO_CLIENT_ID",
             "KAKAO_CLIENT_SECRET",
-            "MEDIA_ROOT"
+            "MEDIA_ROOT",
+            "TRUSTED_PROXY_PATTERN"
           }) {
         if (environment.getProperty(property, "").isBlank()) {
           throw new IllegalStateException("운영 필수 설정 누락: " + property);
         }
       }
+      String proxies = environment.getProperty("TRUSTED_PROXY_PATTERN", "");
+      if (proxies.contains("*") || proxies.contains("+") || proxies.contains("|"))
+        throw new IllegalStateException("신뢰할 프록시는 주소 하나로 좁혀야 합니다.");
       URI origin = URI.create(environment.getRequiredProperty("PUBLIC_ORIGIN"));
       if (!"https".equals(origin.getScheme())
           || origin.getHost() == null

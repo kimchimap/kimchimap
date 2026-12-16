@@ -3,5 +3,9 @@ springdoc:
     enabled: true
 
 app:
+  # 개발자 셸에 웹훅 환경 변수가 있어도 테스트가 실제 채널로 보내지 않게 한다.
+  notification:
+    operations-webhook-url: ""
+    error-webhook-url: ""
   ingestion:
     worker-enabled: false

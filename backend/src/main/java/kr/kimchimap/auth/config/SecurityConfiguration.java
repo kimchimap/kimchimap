@@ -127,8 +127,12 @@ public class SecurityConfiguration {
                         problems.write(response, 403, "ACCESS_DENIED", "요청 권한을 확인해 주세요.")));
     http.headers(
         headers ->
-            headers.contentSecurityPolicy(
-                policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'")));
+            headers
+                .contentSecurityPolicy(
+                    policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                // 같은 도메인의 다른 하위 도메인까지 강제하지 않는다. 프록시가 붙이는 값과 같게 둔다.
+                .httpStrictTransportSecurity(
+                    hsts -> hsts.includeSubDomains(false).maxAgeInSeconds(31536000)));
     kakao.configure(http, clients, authorizationRequests, members, sessions, cookies, environment);
     http.addFilterBefore(
         new OAuthAvailabilityFilter(oauthRequests, problems),

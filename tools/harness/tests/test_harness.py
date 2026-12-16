@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools/harness'))
 import cli
 from policy import SECTIONS, message, pr, push_refs
+import workflow_policy
 
 BODY = '\n\n'.join('## ' + section + '\n\n하네스 검증 결과를 기록했으며 서비스는 미구현입니다.' for section in SECTIONS)
 
@@ -193,6 +195,58 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(env.read_text(), content)
 
 
+class WorkflowPolicyTests(unittest.TestCase):
+    """2026-12-15 사용자 명시 지시로 workflow 전면 금지를 검토된 배포 workflow 허용으로 바꿨다."""
+
+    def setUp(self):
+        self.text = (ROOT / '.github/workflows/deploy.yml').read_text()
+
+    def test_reviewed_deploy_workflow_is_accepted(self):
+        self.assertEqual(workflow_policy.check('deploy.yml', self.text), [])
+        self.assertRegex(self.text, r'actions/checkout@[0-9a-f]{40} # v\d')
+        cli.lint_harness()
+
+    def test_only_reviewed_file_names_are_accepted(self):
+        for name in ['ci.yml', 'deploy.yaml', 'nested/deploy.yml', 'release.yml']:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, '검토 목록'):
+                workflow_policy.require(name, self.text)
+
+    def test_risky_changes_are_rejected(self):
+        pinned = re.search(r'actions/checkout@[0-9a-f]{40} # v[\w.]+', self.text)[0]
+        cases = {
+            '태그 고정': (pinned, 'actions/checkout@v7'),
+            '짧은 SHA': (pinned, 'actions/checkout@3d3c42e # v7.0.1'),
+            '버전 주석 없음': (pinned, pinned.split(' #')[0]),
+            '로컬 액션': (pinned, './.github/actions/build'),
+            '외부 PR 트리거': ('  workflow_dispatch:', '  pull_request_target:\n  workflow_dispatch:'),
+            '예약 트리거': ('  workflow_dispatch:', '  schedule:\n    - cron: "0 0 * * *"\n  workflow_dispatch:'),
+            '다른 브랜치': ('branches: [main]', 'branches: [main, dev]'),
+            '브랜치 제한 없음': ('    branches: [main]\n', ''),
+            '전체 쓰기 권한': ('permissions:\n  contents: read\n\nconcurrency', 'permissions: write-all\n\nconcurrency'),
+            '권한 누락': ('permissions:\n  contents: read\n\nconcurrency', 'concurrency'),
+            '동시 실행 제한 누락': ('concurrency:\n  group: deploy-main\n  cancel-in-progress: false\n', ''),
+            '자체 러너': ('runs-on: ubuntu-24.04\n', 'runs-on: self-hosted\n'),
+            '스크립트 안 secret': ('          set -euo pipefail\n', '          echo "${{ secrets.PROD_SSH_PASSWORD }}"\n'),
+            '스크립트 안 입력값': ('          set -euo pipefail\n', '          echo "${{ github.event.head_commit.message }}"\n'),
+            'secret 가공 전달': ('SSHPASS: ${{ secrets.PROD_SSH_PASSWORD }}', 'SSHPASS: prefix-${{ secrets.PROD_SSH_PASSWORD }}'),
+            '한 줄 스크립트의 표현식': ('        run: |\n          set -euo pipefail\n          missing=""', '        run: echo ${{ github.ref }}\n        shell: bash\n        env:\n          UNUSED: |\n          missing=""'),
+        }
+        for label, (old, new) in cases.items():
+            with self.subTest(label=label):
+                self.assertIn(old, self.text)
+                changed = self.text.replace(old, new, 1)
+                self.assertNotEqual(workflow_policy.check('deploy.yml', changed), [])
+                with self.assertRaisesRegex(ValueError, 'workflow 정책 위반'):
+                    workflow_policy.require('deploy.yml', changed)
+
+    def test_trigger_forms(self):
+        block = self.text.replace('    branches: [main]\n', '    branches:\n      - main\n', 1)
+        self.assertEqual(workflow_policy.check('deploy.yml', block), [])
+        inline = re.sub(r'\non:\n  push:\n    branches: \[main\]\n', '\non: push\n', self.text, count=1)
+        self.assertNotEqual(inline, self.text)
+        self.assertNotEqual(workflow_policy.check('deploy.yml', inline), [])
+
+
 class GitHookTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -272,6 +326,29 @@ class GitHookTests(unittest.TestCase):
         (self.path / '.env').write_text('TEST_VALUE=synthetic\n')
         self.call('git', 'add', '-f', '.env')
         self.call('git', 'commit', '-m', 'test: 비밀 설정 차단 동작을 확인', ok=False)
+
+    def test_unreviewed_or_weakened_workflow_stage_rejected(self):
+        self.call('./scripts/harness', 'branch-start', 'chore/workflow-check')
+        workflow = self.path / '.github/workflows/deploy.yml'
+        original = workflow.read_text()
+        extra = self.path / '.github/workflows/extra.yml'
+        extra.write_text(original)
+        self.call('git', 'add', str(extra))
+        self.call('git', 'commit', '-m', 'test: 검토되지 않은 배포 파일 차단을 확인', ok=False)
+        self.call('git', 'rm', '-f', '--cached', str(extra))
+        extra.unlink()
+        workflow.write_text(re.sub(r'@[0-9a-f]{40} # v[\w.]+', '@v7', original))
+        self.call('git', 'add', str(workflow))
+        self.call('git', 'commit', '-m', 'test: 고정되지 않은 액션 차단을 확인', ok=False)
+        workflow.write_text(original + '# 검토된 내용의 설명 주석\n')
+        self.call('git', 'add', str(workflow))
+        self.call('git', 'commit', '-m', 'test: 검토된 배포 파일 변경 허용을 확인')
+
+    def test_webhook_address_stage_rejected(self):
+        self.call('./scripts/harness', 'branch-start', 'chore/webhook-check')
+        (self.path / 'notes.md').write_text('https://discord.com/api/' + 'webhooks/123456789012345678/' + 'synthetic_TOKEN-value-0123456789\n')
+        self.call('git', 'add', 'notes.md')
+        self.call('git', 'commit', '-m', 'test: 웹훅 주소 차단 동작을 확인', ok=False)
 
     def test_missing_origin_dev_fails(self):
         subprocess.run(['git', '--git-dir', str(self.remote), 'update-ref', '-d', 'refs/heads/dev'], check=True, env=self.env)
