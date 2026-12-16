@@ -166,7 +166,7 @@ export function RestaurantDetail({ id }: { id: string }) {
       {session.member?.role === "ADMIN" && (
         <>
           <Link to={`/admin/restaurants/${encodeURIComponent(id)}`}>
-            업소 정보·정정 이력
+            가게 정보와 정정 이력 보기
           </Link>
           <Link
             to={`/admin/designations?restaurantId=${encodeURIComponent(id)}`}

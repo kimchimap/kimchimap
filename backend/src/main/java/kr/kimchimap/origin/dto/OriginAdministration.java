@@ -31,7 +31,7 @@ public final class OriginAdministration {
       Instant decidedAt) {}
 
   @Schema(name = "OriginAdminGroupPage")
-  public record Groups(List<Group> items, Integer nextOffset, boolean truncated) {}
+  public record Groups(List<Group> items, Integer nextOffset, boolean truncated, long totalCount) {}
 
   @Schema(name = "OriginAdminRecord")
   public record Record(

@@ -11,11 +11,6 @@ export const categories: Record<string, string> = {
   CONTACT: "전화번호가 달라요",
   OTHER: "다른 정보 오류",
 };
-export const states: Record<string, string> = {
-  PENDING: "검토 대기",
-  RESOLVED: "처리 완료",
-  DISMISSED: "기각",
-};
 export function reportPath(admin = false, id?: string) {
   return `/api/v1/${admin ? "admin/" : ""}information-reports${id ? `/${encodeURIComponent(id)}` : ""}`;
 }

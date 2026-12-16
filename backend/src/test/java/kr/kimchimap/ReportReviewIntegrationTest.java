@@ -561,6 +561,57 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(1);
   }
 
+  @Test
+  void adminOverviewAndListTotalsFollowPendingReports() throws Exception {
+    User owner = user(false), admin = user(true);
+    assertThat(request("GET", "/api/v1/admin/overview", owner, null, null).statusCode())
+        .isEqualTo(403);
+    assertThat(get("/api/v1/admin/overview").statusCode()).isEqualTo(401);
+    assertThat(request("GET", "/api/v1/admin/overview", admin, null, null).statusCode())
+        .isEqualTo(200);
+    long before =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+            .path("reports")
+            .path("count")
+            .asLong();
+    String id = create(owner, submission(restaurant(), null, image(owner), "DOMESTIC"));
+    var overview =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body());
+    assertThat(overview.path("reports").path("count").asLong()).isEqualTo(before + 1);
+    var oldest =
+        jdbc.queryForObject(
+            "SELECT min(created_at) FROM app.report WHERE state='PENDING'",
+            java.time.OffsetDateTime.class);
+    assertThat(java.time.Instant.parse(overview.path("reports").path("oldestCreatedAt").asString()))
+        .isEqualTo(oldest.toInstant());
+    var pending =
+        json.readTree(
+            request("GET", "/api/v1/admin/reports?state=PENDING&limit=1", admin, null, null)
+                .body());
+    assertThat(pending.path("items").size()).isEqualTo(1);
+    assertThat(pending.path("totalCount").asLong()).isEqualTo(before + 1);
+    create(owner, newLocation(owner, "가상 테스트 새 위치 가게 " + UUID.randomUUID()));
+    var mine = json.readTree(request("GET", "/api/v1/reports", owner, null, null).body());
+    assertThat(mine.path("totalCount").asLong()).isEqualTo(2);
+    assertThat(mine.path("items").get(0).path("newLocation").asBoolean()).isTrue();
+    assertThat(mine.path("items").get(1).path("newLocation").asBoolean()).isFalse();
+    assertThat(
+            request(
+                    "POST",
+                    "/api/v1/admin/reports/" + id + "/reviews",
+                    admin,
+                    review("REJECTED", 0, null, List.of()),
+                    null)
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(
+            json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+                .path("reports")
+                .path("count")
+                .asLong())
+        .isEqualTo(before + 1);
+  }
+
   private java.util.HashMap<String, Object> newLocation(User owner, String name) throws Exception {
     var body = new java.util.HashMap<>(submission(null, null, image(owner), "DOMESTIC"));
     body.remove("restaurantId");

@@ -350,6 +350,12 @@ test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", as
   await page.route("**/api/v1/restaurants/test-restaurant", (route) =>
     route.fulfill({ json: { id: "test-restaurant", scopes: [] } }),
   );
+  await page.route("**/api/v1/admin/overview", (route) =>
+    route.fulfill({ json: { reports: { count: 1 } } }),
+  );
+  await page.route("**/api/v1/admin/reports?*", (route) =>
+    route.fulfill({ json: { items: [], totalCount: 0 } }),
+  );
   await page.route("**/api/v1/admin/reports/test-report", (route) =>
     route.fulfill({
       json: {
@@ -382,18 +388,30 @@ test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", as
     });
   });
   await page.goto("/admin/reports/test-report");
-  await page.getByLabel("검수 결과").selectOption("APPROVED");
-  await page.getByLabel("검수 사유").fill("테스트 표시판 확인");
+  await page.getByLabel("승인", { exact: true }).check();
+  await page.getByRole("button", { name: "검수 결과 반영" }).click();
+  const form = page.locator("form");
+  await expect(form.getByRole("alert")).toContainText(
+    "빨갛게 표시한 곳을 확인해 주세요",
+  );
   await page
     .getByRole("checkbox", {
-      name: "표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했어요.",
+      name: "표시판의 원산지가 이 김치 품목과 용도에 해당하는지 확인했어요. (필수)",
     })
     .check();
+  await page.getByLabel("검수 사유").fill("테스트 표시판 확인");
   await page.getByRole("button", { name: "검수 결과 반영" }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    "그사이 내용이 바뀌었어요",
+  await page
+    .getByRole("dialog", { name: "이 제보를 승인할까요?" })
+    .getByRole("button", { name: "승인하기" })
+    .click();
+  await expect(form.getByRole("alert")).toContainText(
+    "다른 관리자가 이 제보를 먼저 처리했어요",
   );
+  await expect(page.getByText("검수 결과를 반영했어요.")).toHaveCount(0);
+  await expect(page.getByLabel("검수 사유")).toHaveValue("테스트 표시판 확인");
   await expect(
-    page.getByText("상태: 검수 대기", { exact: true }),
+    page.locator(".title-row").getByText("검토 대기", { exact: true }),
   ).toBeVisible();
+  await noSidewaysScroll(page);
 });

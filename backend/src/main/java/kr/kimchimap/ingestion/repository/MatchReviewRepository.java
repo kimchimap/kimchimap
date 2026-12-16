@@ -41,6 +41,18 @@ public class MatchReviewRepository {
         .list();
   }
 
+  public long pendingCount() {
+    return jdbc.sql(
+            """
+        SELECT count(*) FROM (SELECT DISTINCT c.source_id,c.external_id
+        FROM app.restaurant_match_candidate c
+        LEFT JOIN app.restaurant_match_review r ON r.source_id=c.source_id AND r.external_id=c.external_id
+        WHERE r.state='PENDING' OR r.id IS NULL) pending
+        """)
+        .query(Long.class)
+        .single();
+  }
+
   public Optional<Row> find(UUID id, boolean lock) {
     return jdbc.sql(
             "SELECT r.id,r.source_id,s.name source_name,r.external_id,r.observation::text,r.observed_at,r.job_id,r.version,r.state,r.restaurant_id FROM app.restaurant_match_review r JOIN app.data_source s ON s.id=r.source_id WHERE r.id=:id"

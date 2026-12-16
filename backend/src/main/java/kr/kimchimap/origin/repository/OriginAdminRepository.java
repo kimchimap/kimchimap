@@ -23,15 +23,31 @@ public class OriginAdminRepository {
     this.jdbc = jdbc;
   }
 
-  public List<OriginAdministration.Group> groups(String status, int limit, int offset) {
+  private static final String GROUP_FILTER =
+      " WHERE (:status::text IS NULL OR p.status=:status) AND (:name::text IS NULL OR r.name ILIKE :name ESCAPE '\\')";
+
+  public List<OriginAdministration.Group> groups(
+      String status, String namePattern, int limit, int offset) {
     return jdbc.sql(
             GROUP_QUERY
-                + " WHERE (:status::text IS NULL OR p.status=:status) ORDER BY p.decided_at DESC,p.scope_id,p.ingredient_id LIMIT :limit OFFSET :offset")
+                + GROUP_FILTER
+                + " ORDER BY p.decided_at DESC,p.scope_id,p.ingredient_id LIMIT :limit OFFSET :offset")
         .param("status", status)
+        .param("name", namePattern)
         .param("limit", limit)
         .param("offset", offset)
         .query(OriginAdministration.Group.class)
         .list();
+  }
+
+  public long count(String status, String namePattern) {
+    return jdbc.sql(
+            "SELECT count(*) FROM app.origin_publication p JOIN app.serving_scope s ON s.id=p.scope_id JOIN app.restaurant r ON r.id=s.restaurant_id"
+                + GROUP_FILTER)
+        .param("status", status)
+        .param("name", namePattern)
+        .query(Long.class)
+        .single();
   }
 
   public Optional<OriginAdministration.Group> group(UUID scope, UUID ingredient, boolean lock) {

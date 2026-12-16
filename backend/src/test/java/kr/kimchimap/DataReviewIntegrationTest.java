@@ -311,6 +311,92 @@ class DataReviewIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(1);
   }
 
+  @Test
+  void adminOverviewCountsPendingMatchesAndShowsLatestJob() throws Exception {
+    String admin = token(true);
+    long before =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null).body())
+            .path("pendingMatches")
+            .asLong();
+    var fixture = match();
+    var overview = json.readTree(request("GET", "/api/v1/admin/overview", admin, null).body());
+    assertThat(overview.path("pendingMatches").asLong()).isEqualTo(before + 1);
+    var latest = overview.path("latestIngestionJob");
+    assertThat(latest.path("id").asString()).isEqualTo(fixture.job().toString());
+    assertThat(latest.path("status").asString()).isEqualTo("SUCCEEDED");
+    assertThat(latest.path("mode").asString()).isEqualTo("INCREMENTAL");
+    assertThat(latest.path("sourceName").asString())
+        .isEqualTo(
+            jdbc.queryForObject(
+                "SELECT name FROM app.data_source WHERE id=?", String.class, PUBLIC_SOURCE));
+    assertThat(latest.path("readCount").asLong()).isEqualTo(1);
+    assertThat(overview.toString()).doesNotContain("leaseOwner", "fencingToken");
+    assertThat(
+            request(
+                    "POST",
+                    "/api/v1/admin/matches/" + fixture.id() + "/reviews",
+                    admin,
+                    Map.of("expectedVersion", 0, "decision", "DISTINCT", "reason", "테스트 별도 가게"))
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(
+            json.readTree(request("GET", "/api/v1/admin/overview", admin, null).body())
+                .path("pendingMatches")
+                .asLong())
+        .isEqualTo(before);
+  }
+
+  @Test
+  void adminRestaurantSearchFindsClosedAndHiddenShopsAndTreatsWildcardsAsText() throws Exception {
+    String admin = token(true), user = token(false);
+    String mark = UUID.randomUUID().toString().substring(0, 8);
+    UUID open = restaurant("가상 찾기 " + mark + " 100%_국밥", "테스트 주소 1");
+    UUID closed = restaurant("가상 찾기 " + mark + " 폐업집", "테스트 주소 2");
+    UUID hidden = restaurant("가상 찾기 " + mark + " 비공개집", "테스트 주소 3");
+    UUID plain = restaurant("가상 찾기 " + mark + " 100점 국밥", "테스트 주소 4");
+    jdbc.update(
+        "UPDATE app.restaurant SET business_status='CLOSED',published=false WHERE id=?", closed);
+    jdbc.update("UPDATE app.restaurant SET published=false WHERE id=?", hidden);
+    String path = "/api/v1/admin/restaurants?name=";
+    assertThat(request("GET", path + encode(mark), user, null).statusCode()).isEqualTo(403);
+    assertThat(get(path + encode(mark)).statusCode()).isEqualTo(401);
+    assertThat(request("GET", path + encode(mark), admin, null).statusCode()).isEqualTo(200);
+    var found = json.readTree(request("GET", path + encode(" " + mark + " "), admin, null).body());
+    assertThat(found.path("truncated").asBoolean()).isFalse();
+    assertThat(found.path("items").size()).isEqualTo(4);
+    assertThat(found.toString())
+        .contains(open.toString(), closed.toString(), hidden.toString(), plain.toString());
+    var closedItem =
+        java.util.stream.StreamSupport.stream(found.path("items").spliterator(), false)
+            .filter(item -> item.path("id").asString().equals(closed.toString()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(closedItem.path("businessStatus").asString()).isEqualTo("CLOSED");
+    assertThat(closedItem.path("address").asString()).isEqualTo("테스트 주소 2");
+    assertThat(closedItem.has("phone")).isFalse();
+    var literal = json.readTree(request("GET", path + encode(mark + " 100%_"), admin, null).body());
+    assertThat(literal.path("items").size()).isEqualTo(1);
+    assertThat(literal.path("items").get(0).path("id").asString()).isEqualTo(open.toString());
+    assertThat(
+            json.readTree(request("GET", path + encode(mark.toUpperCase()), admin, null).body())
+                .path("items")
+                .size())
+        .isEqualTo(4);
+    assertThat(request("GET", path + encode("가"), admin, null).statusCode()).isEqualTo(400);
+    assertThat(request("GET", path + encode(" % "), admin, null).statusCode()).isEqualTo(400);
+    assertThat(request("GET", "/api/v1/admin/restaurants", admin, null).statusCode())
+        .isEqualTo(400);
+    for (int index = 0; index < 18; index++)
+      restaurant("가상 찾기 " + mark + " 많은집 " + index, "테스트 주소");
+    var many = json.readTree(request("GET", path + encode(mark), admin, null).body());
+    assertThat(many.path("items").size()).isEqualTo(20);
+    assertThat(many.path("truncated").asBoolean()).isTrue();
+  }
+
+  private static String encode(String value) {
+    return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8);
+  }
+
   private record Fixture(UUID id, UUID target, UUID job, String external) {}
 
   private Fixture match() {

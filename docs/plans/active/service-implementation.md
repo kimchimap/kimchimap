@@ -40,4 +40,6 @@ PR #14~#23을 dev에 병합했다. 최근 병합 기준은 9905250acfda53edf386f
 
 2026-12-16 후속 작업에서 지도 핀을 재료별로 나눴다. [작업 결과](../completed/ingredient-markers.md)와 [재료별 지도 핀 결정](../../decisions/0020-ingredient-markers.md)에 응답 필드·대표 품목 규칙·남은 결정을 기록했다.
 
-2026-12-16 후속 작업에서 회원 화면을 새 디자인대로 고쳤다. [작업 결과](../completed/member-screens.md)와 [회원 화면 결정](../../decisions/0022-member-screens.md)에 범위·남은 결정을 기록했다. 관리자 화면 본문은 다음 작업이다.
+2026-12-16 후속 작업에서 회원 화면을 새 디자인대로 고쳤다. [작업 결과](../completed/member-screens.md)와 [회원 화면 결정](../../decisions/0022-member-screens.md)에 범위·남은 결정을 기록했다.
+
+2026-12-16 후속 작업에서 관리자 화면을 같은 디자인의 백오피스로 고치고 관리 홈과 가게 찾기를 더했다. [작업 결과](../completed/admin-screens.md)와 [관리자 화면 결정](../../decisions/0023-admin-screens.md)에 새 API·남은 결정을 기록했다.

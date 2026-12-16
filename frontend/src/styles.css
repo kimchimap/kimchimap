@@ -359,21 +359,6 @@ header nav [role="alert"] {
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
-.admin-menu {
-  position: relative;
-}
-.admin-menu > div {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  display: grid;
-  width: 168px;
-  padding: 8px;
-  background: var(--surface);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-}
-
 /* 좁은 화면의 회원 메뉴: 단추 하나와 그 아래로 열리는 판 */
 .member-menu {
   display: flex;
@@ -445,10 +430,8 @@ header nav .member-menu-panel .sign-out {
   background: var(--fill);
 }
 .member-menu-panel .admin-menu > div {
-  position: static;
-  width: auto;
+  display: grid;
   padding: 0 0 0 14px;
-  box-shadow: none;
 }
 header nav .member-menu-panel .admin-menu > div a {
   min-height: 44px;

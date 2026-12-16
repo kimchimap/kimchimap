@@ -107,6 +107,12 @@ test("관리자는 신고 상세에서 폐업 정정을 함께 반영한다", as
   await page.route("**/api/v1/members/me", (route) =>
     route.fulfill({ json: { id: "test-admin", role: "ADMIN" } }),
   );
+  await page.route("**/api/v1/admin/overview", (route) =>
+    route.fulfill({ json: { informationReports: { count: 1 } } }),
+  );
+  await page.route("**/api/v1/admin/information-reports?*", (route) =>
+    route.fulfill({ json: { items: [], totalCount: 0 } }),
+  );
   let resolved = false;
   await page.route(
     "**/api/v1/admin/information-reports/test-closure",
@@ -115,7 +121,7 @@ test("관리자는 신고 상세에서 폐업 정정을 함께 반영한다", as
         json: {
           id: "test-closure",
           restaurantId: "test-shop",
-          restaurantName: "테스트 가상 업소",
+          restaurantName: "테스트 가상 가게",
           category: "CLOSED",
           state: resolved ? "RESOLVED" : "PENDING",
           version: resolved ? 1 : 0,
@@ -131,7 +137,7 @@ test("관리자는 신고 상세에서 폐업 정정을 함께 반영한다", as
         id: "test-shop",
         version: 2,
         snapshot: {
-          name: "테스트 가상 업소",
+          name: "테스트 가상 가게",
           address: "테스트 주소",
           businessStatus: "OPEN",
         },
@@ -155,11 +161,21 @@ test("관리자는 신고 상세에서 폐업 정정을 함께 반영한다", as
     },
   );
   await page.goto("/admin/information-reports/test-closure");
-  await page.getByLabel("처리 결과").selectOption("RESOLVED");
-  await page.getByLabel("업소 정보도 함께 정정").check();
+  await page.getByLabel("처리 완료").check();
+  await page.getByLabel("가게 정보도 함께 정정").check();
   await page.getByLabel("영업 상태").selectOption("CLOSED");
-  await page.getByLabel("확인 내용과 처리 사유").fill("현장 폐업 안내 확인");
+  await page
+    .getByRole("checkbox", { name: /같은 가게의 정보인지 확인했어요/ })
+    .check();
+  await page.getByLabel("확인한 내용과 처리 사유").fill("현장 폐업 안내 확인");
   await page.getByRole("button", { name: "신고 처리 반영" }).click();
+  await page
+    .getByRole("dialog", { name: "신고를 처리하고 가게 정보를 고칠까요?" })
+    .getByRole("button", { name: "처리하기" })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "신고 처리를 반영했어요.",
+  );
   await expect(
     page.getByText("현장 폐업 안내 확인", { exact: true }),
   ).toBeVisible();
@@ -167,6 +183,6 @@ test("관리자는 신고 상세에서 폐업 정정을 함께 반영한다", as
     page.getByRole("button", { name: "신고 처리 반영" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: "업소 정보·정정 이력" }),
+    page.getByRole("link", { name: "가게 정보와 정정 이력 보기" }),
   ).toHaveAttribute("href", "/admin/restaurants/test-shop");
 });

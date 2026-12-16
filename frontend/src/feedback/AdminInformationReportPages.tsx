@@ -1,26 +1,95 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import { MemberGate } from "../auth/MemberGate";
+import { Link, useParams, useSearchParams } from "react-router";
+import {
+  AdminPage,
+  AdminSplit,
+  AdminState,
+  LoadFailure,
+  MoreRows,
+} from "../admin/AdminPage";
+import { Facts, HistoryLine } from "../admin/fields";
 import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { PrivatePhoto } from "../report/PrivatePhoto";
-import { InformationReportResolutionForm } from "./InformationReportResolutionForm";
-import { categories, states, getReport, listReports } from "./api";
+import { formatDay } from "../ui/dates";
+import { SelectField } from "../ui/Field";
 import { Skeleton } from "../ui/Skeleton";
+import { informationReportStatusCodes, statusLabel } from "../ui/status";
+import { StatusBadge } from "../ui/StatusBadge";
+import { categories, getReport, listReports } from "./api";
+import { InformationReportResolutionForm } from "./InformationReportResolutionForm";
+
+const countNames: Record<string, string> = {
+  "": "전체 신고",
+  PENDING: "검토 대기",
+  RESOLVED: "처리한 신고",
+  DISMISSED: "기각한 신고",
+};
 
 export function AdminInformationReportsPage() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
   return (
-    <main id="main-content">
-      <h1>정보 오류 신고 관리</h1>
-      <MemberGate admin>
-        <ReportList />
-      </MemberGate>
-    </main>
+    <AdminPage
+      title="오류 신고"
+      back={
+        id
+          ? {
+              to: `/admin/information-reports${params.size ? `?${params}` : ""}`,
+              label: "신고 목록으로 돌아가기",
+            }
+          : undefined
+      }
+    >
+      <Reports />
+    </AdminPage>
   );
 }
-function ReportList() {
+
+function Reports() {
+  const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const state = params.get("state") ?? "PENDING";
+  const search = state === "PENDING" ? "" : `?state=${state}`;
+  return (
+    <AdminSplit
+      selected={!!id}
+      list={
+        <ReportList
+          state={state}
+          search={search}
+          selected={id}
+          onState={(next) =>
+            setParams(next === "PENDING" ? {} : { state: next })
+          }
+        />
+      }
+      detail={
+        id ? (
+          <ReportDetail key={id} id={id} />
+        ) : (
+          <AdminState
+            title="고른 신고가 없어요."
+            description="왼쪽 목록에서 신고를 고르면 여기에 내용이 보여요."
+          />
+        )
+      }
+    />
+  );
+}
+
+function ReportList({
+  state,
+  search,
+  selected,
+  onState,
+}: {
+  state: string;
+  search: string;
+  selected: string | undefined;
+  onState: (state: string) => void;
+}) {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
-  const [state, setState] = useState("PENDING");
   const query = useInfiniteQuery({
     queryKey: [
       "private",
@@ -36,66 +105,74 @@ function ReportList() {
     retry: false,
   });
   const items = query.data?.pages.flatMap((page) => page.items ?? []) ?? [];
+  const total = query.data?.pages.at(-1)?.totalCount ?? items.length;
   return (
     <>
-      <label htmlFor="issue-state">신고 상태</label>
-      <select
-        id="issue-state"
-        value={state}
-        onChange={(e) => setState(e.target.value)}
-      >
-        <option value="">전체</option>
-        {Object.entries(states).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <div className="admin-form">
+        <SelectField
+          id="issue-state"
+          label="상태"
+          value={state}
+          onChange={(event) => onState(event.target.value)}
+        >
+          <option value="">전체</option>
+          {informationReportStatusCodes.map((code) => (
+            <option key={code} value={code}>
+              {statusLabel(code)}
+            </option>
+          ))}
+        </SelectField>
+      </div>
       {query.isPending ? (
         <Skeleton shape="list" label="신고를 불러오고 있어요." />
-      ) : query.isError ? (
-        <p role="alert">신고 목록을 불러오지 못했어요.</p>
+      ) : !query.data ? (
+        <LoadFailure
+          title="오류 신고 목록을 불러오지 못했어요."
+          onRetry={() => void query.refetch()}
+        />
+      ) : !items.length ? (
+        <AdminState
+          title={
+            state === "PENDING"
+              ? "검토할 오류 신고가 없어요."
+              : "이 상태의 오류 신고가 없어요."
+          }
+          description="다른 상태의 신고를 보려면 위에서 상태를 바꿔 주세요."
+        />
       ) : (
         <>
-          {!items.length && <p>신고한 내용이 없어요.</p>}
-          <ul>
+          <div className="admin-count-line">
+            <p>
+              {countNames[state] ?? "신고"} {total}건
+              {total > items.length && ` 가운데 ${items.length}건`}
+            </p>
+          </div>
+          <ul className="record-list">
             {items.map((item) => (
               <li key={item.id}>
-                <Link to={`/admin/information-reports/${item.id}`}>
-                  {item.restaurantName} · {categories[item.category ?? ""]}
+                <Link
+                  to={`/admin/information-reports/${item.id}${search}`}
+                  aria-current={item.id === selected ? "true" : undefined}
+                >
+                  <span className="record-title">{item.restaurantName}</span>
+                  <StatusBadge code={item.state} />
+                  <span className="record-meta">
+                    {categories[item.category ?? ""] ?? "다른 정보 오류"}
+                  </span>
+                  <span className="record-meta">
+                    신고한 날 {formatDay(item.createdAt)}
+                  </span>
                 </Link>
-                <p>{states[item.state ?? ""]}</p>
               </li>
             ))}
           </ul>
-          {query.isFetchingNextPage && (
-            <Skeleton shape="more" label="더 불러오고 있어요." />
-          )}
-          {query.hasNextPage && (
-            <button
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              더 보기
-            </button>
-          )}
+          <MoreRows query={query} failure="신고를 더 불러오지 못했어요." />
         </>
       )}
     </>
   );
 }
-export function AdminInformationReportDetailPage() {
-  const { id = "" } = useParams();
-  return (
-    <main id="main-content">
-      <h1>정보 오류 신고 처리</h1>
-      <Link to="/admin/information-reports">신고 목록</Link>
-      <MemberGate admin>
-        <ReportDetail key={id} id={id} />
-      </MemberGate>
-    </main>
-  );
-}
+
 function ReportDetail({ id }: { id: string }) {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const query = useQuery({
@@ -105,40 +182,81 @@ function ReportDetail({ id }: { id: string }) {
   });
   if (query.isPending)
     return <Skeleton shape="detail" label="신고를 불러오고 있어요." />;
-  if (query.isError) return <p role="alert">신고를 확인하지 못했어요.</p>;
   const data = query.data;
+  if (!data)
+    return (
+      <LoadFailure
+        title="신고 내용을 불러오지 못했어요."
+        onRetry={() => void query.refetch()}
+      />
+    );
   return (
     <>
-      <h2>{data.restaurantName}</h2>
-      {data.restaurantId && (
-        <Link to={`/admin/restaurants/${data.restaurantId}`}>
-          업소 정보·정정 이력
-        </Link>
-      )}
-      <p>
-        {categories[data.category ?? ""]} · {states[data.state ?? ""]}
-      </p>
-      <p className="report-description">{data.description}</p>
-      {data.mediaIds?.map((media, index) => (
-        <PrivatePhoto key={media} id={media} index={index} />
-      ))}
-      {data.resolutionReason && (
-        <section>
+      <div className="title-row">
+        <h2>{data.restaurantName}</h2>
+        <StatusBadge code={data.state} />
+      </div>
+      <Facts
+        rows={[
+          ["유형", categories[data.category ?? ""] ?? "다른 정보 오류"],
+          ["신고한 날", formatDay(data.createdAt)],
+        ]}
+      />
+      <section className="admin-section">
+        <h2>신고 내용</h2>
+        <p className="report-description">{data.description}</p>
+        {!!data.mediaIds?.length && (
+          <>
+            <h3>함께 올린 사진</h3>
+            <div className="photo-grid">
+              {data.mediaIds.map((media, index) => (
+                <PrivatePhoto
+                  key={media}
+                  id={media}
+                  index={index}
+                  alt={`신고에 함께 올린 사진 ${index + 1}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        {data.restaurantId && (
+          <div className="admin-links">
+            <Link to={`/admin/restaurants/${data.restaurantId}`}>
+              가게 정보와 정정 이력 보기
+            </Link>
+            <Link
+              to={`/admin/origins?status=&name=${encodeURIComponent(data.restaurantName ?? "")}`}
+            >
+              원산지 정정으로 가기
+            </Link>
+          </div>
+        )}
+      </section>
+      {data.state === "PENDING" ? (
+        <InformationReportResolutionForm
+          key={data.version}
+          report={data}
+          onReload={() => void query.refetch()}
+        />
+      ) : (
+        <section className="admin-section">
           <h2>처리 결과</h2>
-          <p>{data.resolutionReason}</p>
-          <p>
-            {data.resolvedAt
-              ? new Date(data.resolvedAt).toLocaleString("ko-KR", {
-                  timeZone: "Asia/Seoul",
-                })
-              : ""}
-          </p>
+          <ol className="history-list">
+            <HistoryLine
+              when={data.resolvedAt}
+              badge={<StatusBadge code={data.state} />}
+            >
+              <p>{data.resolutionReason}</p>
+            </HistoryLine>
+          </ol>
+          <div className="admin-links">
+            <button type="button" onClick={() => void query.refetch()}>
+              최신 내용 다시 확인
+            </button>
+          </div>
         </section>
       )}
-      {data.state === "PENDING" && (
-        <InformationReportResolutionForm key={data.version} report={data} />
-      )}
-      <button onClick={() => void query.refetch()}>최신 내용 다시 확인</button>
     </>
   );
 }

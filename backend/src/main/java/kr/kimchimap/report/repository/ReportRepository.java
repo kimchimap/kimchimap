@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import kr.kimchimap.report.dto.ReportPage;
 import kr.kimchimap.report.dto.ReportPage.Item;
 import kr.kimchimap.report.dto.ReportView.Review;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -209,10 +210,27 @@ public class ReportRepository {
         .single();
   }
 
+  public long count(UUID owner, String state) {
+    return jdbc.sql(
+            "SELECT count(*) FROM app.report WHERE (:owner::uuid IS NULL OR owner_id=:owner) AND (:state::text IS NULL OR state=:state)")
+        .param("owner", owner)
+        .param("state", state)
+        .query(Long.class)
+        .single();
+  }
+
+  public ReportPage.Queue pendingQueue() {
+    return jdbc.sql(
+            "SELECT count(*) count,min(created_at) oldest_created_at FROM app.report WHERE state='PENDING'")
+        .query(ReportPage.Queue.class)
+        .single();
+  }
+
   public List<Item> list(UUID owner, String state, UUID cursor, int limit) {
     return jdbc.sql(
             """
-        SELECT r.id,r.restaurant_id,COALESCE(p.name,v.body->'newRestaurant'->>'name') restaurant_name,r.state,r.version,r.created_at
+        SELECT r.id,r.restaurant_id,COALESCE(p.name,v.body->'newRestaurant'->>'name') restaurant_name,
+          v.body->'newRestaurant'->>'name' IS NOT NULL new_location,r.state,r.version,r.created_at
         FROM app.report r LEFT JOIN app.restaurant p ON p.id=r.restaurant_id JOIN app.report_revision v ON v.id=r.current_revision_id
         WHERE (:owner::uuid IS NULL OR r.owner_id=:owner) AND (:state::text IS NULL OR r.state=:state)
           AND (:cursor::uuid IS NULL OR r.created_at < (SELECT created_at FROM app.report WHERE id=:cursor)

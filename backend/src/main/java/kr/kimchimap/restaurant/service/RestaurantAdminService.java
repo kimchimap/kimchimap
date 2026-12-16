@@ -14,12 +14,24 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class RestaurantAdminService {
+  private static final int SEARCH_LIMIT = 20;
   private final RestaurantAdminRepository restaurants;
   private final ObjectMapper json;
 
   public RestaurantAdminService(RestaurantAdminRepository restaurants, ObjectMapper json) {
     this.restaurants = restaurants;
     this.json = json;
+  }
+
+  @Transactional(readOnly = true)
+  public SearchResult search(String name) {
+    String text = name == null ? "" : name.strip();
+    if (text.codePointCount(0, text.length()) < 2 || text.length() > 200)
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "INVALID_RESTAURANT_SEARCH", "가게 이름을 두 글자 이상 적어 주세요.");
+    var rows = restaurants.search(containing(text), SEARCH_LIMIT + 1);
+    boolean more = rows.size() > SEARCH_LIMIT;
+    return new SearchResult(more ? rows.subList(0, SEARCH_LIMIT) : rows, more);
   }
 
   @Transactional(readOnly = true)
@@ -95,6 +107,11 @@ public class RestaurantAdminService {
         json.writeValueAsString(after),
         input.reason());
     return detail(id);
+  }
+
+  // 이름에 든 %, _, \\를 검색 기호가 아니라 글자로 찾는다.
+  private static String containing(String text) {
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
   }
 
   private static ApiException invalid(String message) {

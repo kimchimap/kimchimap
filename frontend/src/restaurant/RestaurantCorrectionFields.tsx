@@ -1,13 +1,16 @@
-import { useId } from "react";
+import { CheckField } from "../admin/fields";
+import { SelectField, TextField } from "../ui/Field";
 import type { RestaurantCorrection } from "./admin-api";
+
 export function RestaurantCorrectionFields({
   value,
   onChange,
+  errors,
 }: {
   value: RestaurantCorrection;
   onChange: (next: RestaurantCorrection) => void;
+  errors: Record<string, string>;
 }) {
-  const id = useId();
   function coordinate(field: "latitude" | "longitude", input: string) {
     const next = { ...value };
     if (input === "") delete next[field];
@@ -15,87 +18,91 @@ export function RestaurantCorrectionFields({
     onChange(next);
   }
   return (
-    <fieldset>
-      <legend>업소 정보 정정</legend>
-      <label htmlFor={`${id}-name`}>가게 이름</label>
-      <input
-        id={`${id}-name`}
-        required
+    <>
+      <TextField
+        id="correction-name"
+        label="가게 이름"
         maxLength={200}
         value={value.name}
-        onChange={(e) => onChange({ ...value, name: e.target.value })}
+        error={errors["correction-name"]}
+        onChange={(event) => onChange({ ...value, name: event.target.value })}
       />
-      <label htmlFor={`${id}-address`}>가게 주소</label>
-      <input
-        id={`${id}-address`}
-        required
+      <TextField
+        id="correction-address"
+        label="가게 주소"
         maxLength={2000}
         value={value.address}
-        onChange={(e) => onChange({ ...value, address: e.target.value })}
+        error={errors["correction-address"]}
+        onChange={(event) =>
+          onChange({ ...value, address: event.target.value })
+        }
       />
-      <label htmlFor={`${id}-status`}>영업 상태</label>
-      <select
-        id={`${id}-status`}
+      <SelectField
+        id="correction-status"
+        label="영업 상태"
         value={value.businessStatus}
-        onChange={(e) => onChange({ ...value, businessStatus: e.target.value })}
+        help="폐업으로 바꾸면 공개 상세에서 빠져요. 원산지 근거와 변경 이력은 그대로 남아요."
+        onChange={(event) =>
+          onChange({ ...value, businessStatus: event.target.value })
+        }
       >
         <option value="OPEN">영업 중</option>
         <option value="CLOSED">폐업</option>
         <option value="UNKNOWN">미확인</option>
-      </select>
-      <label htmlFor={`${id}-latitude`}>위도</label>
-      <input
-        id={`${id}-latitude`}
-        type="number"
-        step="any"
-        min={32}
-        max={39.5}
-        value={value.latitude ?? ""}
-        onChange={(e) => coordinate("latitude", e.target.value)}
-      />
-      <label htmlFor={`${id}-longitude`}>경도</label>
-      <input
-        id={`${id}-longitude`}
-        type="number"
-        step="any"
-        min={124}
-        max={132}
-        value={value.longitude ?? ""}
-        onChange={(e) => coordinate("longitude", e.target.value)}
-      />
-      <p>
-        좌표를 바꾸면 위도와 경도를 함께 확인하세요. 폐업은 공개에서 제외하며
-        원산지 근거와 변경 이력은 보존해요.
-      </p>
-      <label>
-        <input
-          type="checkbox"
-          checked={value.locationReviewed ?? false}
-          onChange={(e) =>
-            onChange({ ...value, locationReviewed: e.target.checked })
-          }
+      </SelectField>
+      <div className="field-row">
+        <TextField
+          id="correction-latitude"
+          label="위도"
+          type="number"
+          step="any"
+          value={value.latitude ?? ""}
+          error={errors["correction-latitude"]}
+          onChange={(event) => coordinate("latitude", event.target.value)}
         />
-        이름·주소·위치가 같은 가게의 정보임을 확인했어요.
-      </label>
-      <label htmlFor={`${id}-phone`}>공개할 업소 전화번호</label>
-      <input
-        id={`${id}-phone`}
+        <TextField
+          id="correction-longitude"
+          label="경도"
+          type="number"
+          step="any"
+          value={value.longitude ?? ""}
+          error={errors["correction-longitude"]}
+          onChange={(event) => coordinate("longitude", event.target.value)}
+        />
+      </div>
+      <p className="field-help">
+        좌표를 바꿀 때는 위도와 경도를 함께 확인해 주세요.
+      </p>
+      <CheckField
+        id="correction-location-reviewed"
+        checked={value.locationReviewed ?? false}
+        error={errors["correction-location-reviewed"]}
+        onChange={(checked) =>
+          onChange({ ...value, locationReviewed: checked })
+        }
+      >
+        이름, 주소, 위치가 같은 가게의 정보인지 확인했어요. (필수)
+      </CheckField>
+      <TextField
+        id="correction-phone"
+        label="공개할 가게 전화번호"
         type="tel"
         maxLength={64}
         value={value.phone ?? ""}
-        onChange={(e) => onChange({ ...value, phone: e.target.value })}
+        help="비워 두면 공개된 전화번호가 지워져요."
+        onChange={(event) => onChange({ ...value, phone: event.target.value })}
       />
-      <p>전화번호를 비우면 공개된 연락처가 지워져요.</p>
-      <label>
-        <input
-          type="checkbox"
-          checked={value.businessPhoneReviewed ?? false}
-          onChange={(e) =>
-            onChange({ ...value, businessPhoneReviewed: e.target.checked })
-          }
-        />
-        개인 연락처가 아닌 공개 가능한 업소 전화번호임을 확인했어요.
-      </label>
-    </fieldset>
+      <CheckField
+        id="correction-phone-reviewed"
+        checked={value.businessPhoneReviewed ?? false}
+        error={errors["correction-phone-reviewed"]}
+        onChange={(checked) =>
+          onChange({ ...value, businessPhoneReviewed: checked })
+        }
+      >
+        개인 연락처가 아니라 공개해도 되는 가게 전화번호인지 확인했어요.
+        {value.phone?.trim() ? " (필수)" : " (전화번호를 적었을 때 필수)"}
+      </CheckField>
+    </>
   );
 }

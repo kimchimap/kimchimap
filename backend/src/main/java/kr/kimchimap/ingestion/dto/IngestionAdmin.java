@@ -67,6 +67,8 @@ public final class IngestionAdmin {
     }
   }
 
+  public record Latest(Job job, String sourceName) {}
+
   @Schema(name = "IngestionEvent")
   public record Event(long id, int pageNo, String status, String errorCode, Instant createdAt) {}
 

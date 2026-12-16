@@ -36,6 +36,11 @@ public class MatchReviewService {
   }
 
   @Transactional(readOnly = true)
+  public long pendingCount() {
+    return repository.pendingCount();
+  }
+
+  @Transactional(readOnly = true)
   public MatchAdministration.Detail detail(UUID id) {
     return view(repository.find(id, false).orElseThrow(MatchReviewService::missing));
   }

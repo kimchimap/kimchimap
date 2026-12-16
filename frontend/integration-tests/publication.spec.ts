@@ -83,19 +83,30 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await logout(page);
   await login(page, "관리자");
   await page.goto(`/admin/reports/${report.id}`);
-  await page.getByLabel("검수 결과").selectOption("APPROVED");
-  await page.getByRole("checkbox", { name: /해당 김치 품목/ }).check();
-  await page.getByRole("checkbox", { name: /위치·주소·김치 표시판/ }).check();
-  await page.getByRole("checkbox", { name: /사진 1의 개인정보/ }).check();
+  await page.getByLabel("승인", { exact: true }).check();
+  await page.getByRole("checkbox", { name: /이 김치 품목과 용도/ }).check();
+  await page.getByRole("checkbox", { name: /위치, 주소, 김치 표시판/ }).check();
+  await page
+    .getByRole("checkbox", { name: /사진 1에 개인정보가 없고/ })
+    .check();
   await page.getByLabel("검수 사유").fill("테스트 합성 표시판과 위치 확인");
   await page.getByRole("button", { name: "검수 결과 반영" }).click();
-  await expect(
-    page.getByRole("link", { name: "등록된 가게 보기" }),
-  ).toBeVisible();
-  const detail = await page
-    .getByRole("link", { name: "등록된 가게 보기" })
-    .getAttribute("href");
+  await page
+    .getByRole("dialog", { name: "이 제보를 승인할까요?" })
+    .getByRole("button", { name: "승인하기" })
+    .click();
+  const published = page.getByRole("link", { name: "공개된 가게 상세 보기" });
+  await expect(published).toBeVisible();
+  const detail = await published.getAttribute("href");
   expect(detail).toMatch(/^\/restaurants\/[0-9a-f-]+$/);
+  await page.goto("/admin/restaurants");
+  await page.getByLabel("가게 이름").fill(name);
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: new RegExp(name) }),
+  ).toBeVisible();
+  // 넓은 화면의 관리자 화면에는 회원 메뉴가 없어 공개 화면에서 로그아웃한다.
+  await page.goto("/");
   await logout(page);
   await login(page, "회원");
   await page.goto("/");

@@ -195,7 +195,12 @@ public class ReportService {
     var rows = reports.list(owner, state, cursor, limit + 1);
     boolean more = rows.size() > limit;
     var items = more ? rows.subList(0, limit) : rows;
-    return new ReportPage(items, more ? items.getLast().id() : null);
+    return new ReportPage(items, more ? items.getLast().id() : null, reports.count(owner, state));
+  }
+
+  @Transactional(readOnly = true)
+  public ReportPage.Queue pendingQueue() {
+    return reports.pendingQueue();
   }
 
   private void validate(ReportSubmission input) {
