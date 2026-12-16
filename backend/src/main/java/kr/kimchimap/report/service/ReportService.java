@@ -252,6 +252,8 @@ public class ReportService {
     return new ReportView(
         row.id(),
         row.restaurantId(),
+        row.restaurantName(),
+        row.restaurantAddress(),
         row.state(),
         row.version(),
         row.createdAt(),

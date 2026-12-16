@@ -1,0 +1,64 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { beforeEach, expect, it, vi } from "vitest";
+import { MemberGate } from "./MemberGate";
+import { retrySession, sessionSnapshot } from "./session";
+vi.mock("./session", () => ({
+  sessionSnapshot: vi.fn(),
+  subscribeSession: () => () => {},
+  retrySession: vi.fn(),
+}));
+beforeEach(() => vi.clearAllMocks());
+function show() {
+  render(
+    <MemoryRouter>
+      <MemberGate>
+        <p>회원만 보는 내용</p>
+      </MemberGate>
+    </MemoryRouter>,
+  );
+}
+
+it("로그인하지 않았으면 내용을 숨기고 로그인 단추를 준다", () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "anonymous",
+    member: null,
+  });
+  show();
+  expect(screen.getByText("로그인한 뒤 이용해 주세요")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  expect(screen.queryByText("회원만 보는 내용")).not.toBeInTheDocument();
+});
+it("로그인 확인에 실패하면 로그인하라는 말 대신 다시 시도하게 한다", async () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "unavailable",
+    member: null,
+  });
+  show();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "로그인됐는지 확인하지 못했어요",
+  );
+  expect(
+    screen.queryByText("로그인한 뒤 이용해 주세요"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "로그인" }),
+  ).not.toBeInTheDocument();
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(retrySession).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("회원만 보는 내용")).not.toBeInTheDocument();
+});
+it("로그인한 회원에게는 내용을 보여 준다", () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "authenticated",
+    member: { id: "test-member", role: "USER" },
+  });
+  show();
+  expect(screen.getByText("회원만 보는 내용")).toBeInTheDocument();
+});

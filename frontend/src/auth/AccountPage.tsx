@@ -3,6 +3,9 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { MemberGate } from "./MemberGate";
 import { logout, withdrawAccount } from "./session";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { Notice } from "../ui/Notice";
+import { StatePanel } from "../ui/StatePanel";
 
 type Action = "logout-all" | "withdraw";
 export function AccountPage() {
@@ -11,14 +14,18 @@ export function AccountPage() {
     <main id="main-content">
       <h1>계정 관리</h1>
       {completed ? (
-        <section role="status">
-          <h2>
-            {completed === "withdraw"
+        <StatePanel
+          role="status"
+          title={
+            completed === "withdraw"
               ? "탈퇴했어요"
-              : "모든 기기에서 로그아웃했어요"}
-          </h2>
-          <Link to="/">지도로 돌아가기</Link>
-        </section>
+              : "모든 기기에서 로그아웃했어요"
+          }
+        >
+          <Link className="button" to="/">
+            지도로 돌아가기
+          </Link>
+        </StatePanel>
       ) : (
         <MemberGate>
           <AccountControls onComplete={setCompleted} />
@@ -33,9 +40,11 @@ function AccountControls({
   onComplete: (action: Action) => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const [asking, setAsking] = useState<Action | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState("");
   async function perform(action: Action) {
+    setAsking(null);
     if (pending || (action === "withdraw" && !confirmed)) return;
     setPending(action);
     setError("");
@@ -54,13 +63,14 @@ function AccountControls({
     }
   }
   return (
-    <>
+    <div className="account-controls">
       <section>
         <h2>로그인 기기 관리</h2>
         <p>지금 쓰는 기기를 포함해 모든 기기에서 로그아웃해요.</p>
         <button
+          type="button"
           disabled={pending !== null}
-          onClick={() => void perform("logout-all")}
+          onClick={() => setAsking("logout-all")}
         >
           {pending === "logout-all" ? "로그아웃 중…" : "모든 기기에서 로그아웃"}
         </button>
@@ -72,11 +82,11 @@ function AccountControls({
           없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
           삭제되지 않아요.
         </p>
-        <p>
+        <p className="field-help">
           아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
           요청할지는 출시 전에 정할게요.
         </p>
-        <label>
+        <label className="check-line">
           <input
             type="checkbox"
             checked={confirmed}
@@ -87,13 +97,34 @@ function AccountControls({
           확인했어요.
         </label>
         <button
+          type="button"
           disabled={!confirmed || pending !== null}
-          onClick={() => void perform("withdraw")}
+          onClick={() => setAsking("withdraw")}
         >
           {pending === "withdraw" ? "탈퇴 처리 중…" : "회원 탈퇴"}
         </button>
       </section>
-      {error && <p role="alert">{error}</p>}
-    </>
+      {error && (
+        <Notice tone="error" role="alert">
+          {error}
+        </Notice>
+      )}
+      <ConfirmDialog
+        open={asking === "logout-all"}
+        title="모든 기기에서 로그아웃할까요?"
+        description="지금 쓰는 기기를 포함해 모든 기기에서 로그아웃돼요. 다시 쓰려면 기기마다 로그인해야 해요."
+        confirmLabel="로그아웃"
+        onCancel={() => setAsking(null)}
+        onConfirm={() => void perform("logout-all")}
+      />
+      <ConfirmDialog
+        open={asking === "withdraw"}
+        title="탈퇴할까요?"
+        description="탈퇴하면 이 계정으로 다시 로그인할 수 없고, 되돌릴 수 없어요."
+        confirmLabel="회원 탈퇴"
+        onCancel={() => setAsking(null)}
+        onConfirm={() => void perform("withdraw")}
+      />
+    </div>
   );
 }

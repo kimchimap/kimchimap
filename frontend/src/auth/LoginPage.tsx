@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { restoreSession, sessionSnapshot, subscribeSession } from "./session";
+import { StatePanel } from "../ui/StatePanel";
 
 export function LoginPage() {
   const [parameters] = useSearchParams();
@@ -38,12 +39,19 @@ export function AuthCompletePage() {
   return (
     <main id="main-content">
       <h1>로그인 확인</h1>
-      <p role="status">
-        {failed
-          ? "로그인됐는지 확인하지 못했어요. 다시 로그인해 주세요."
-          : "로그인하고 있어요."}
-      </p>
-      {failed && <Link to="/login">로그인으로 돌아가기</Link>}
+      {failed ? (
+        <StatePanel
+          role="status"
+          title="로그인됐는지 확인하지 못했어요"
+          description="다시 로그인해 주세요."
+        >
+          <Link className="primary-button" to="/login">
+            로그인으로 돌아가기
+          </Link>
+        </StatePanel>
+      ) : (
+        <StatePanel role="status" title="로그인하고 있어요" />
+      )}
     </main>
   );
 }

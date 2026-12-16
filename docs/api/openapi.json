@@ -1595,8 +1595,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "restaurantAddress": {
+            "type": "string"
+          },
           "restaurantId": {
             "format": "uuid",
+            "type": "string"
+          },
+          "restaurantName": {
             "type": "string"
           },
           "reviews": {

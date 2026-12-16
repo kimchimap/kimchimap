@@ -161,6 +161,31 @@ describe("브라우저 인증 세션", () => {
     await session.restoreSession();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("확인하지 못한 로그인 상태는 이용자가 다시 시도할 때만 다시 확인한다", async () => {
+    const fetch = vi.fn((url: string, options?: RequestInit) => {
+      void url;
+      void options;
+      return Promise.resolve(new Response(null, { status: 503 }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    await session.restoreSession();
+    expect(session.sessionSnapshot().status).toBe("unavailable");
+    fetch.mockImplementation(server());
+    await session.retrySession();
+    expect(session.sessionSnapshot().status).toBe("authenticated");
+  });
+
+  it("로그아웃한 상태에서는 다시 시도해도 쿠키로 로그인을 되살리지 않는다", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await session.restoreSession();
+    await session.logout();
+    fetch.mockClear();
+    await session.retrySession();
+    expect(session.sessionSnapshot().status).toBe("anonymous");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("계정 종료 요청", () => {

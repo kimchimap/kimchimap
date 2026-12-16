@@ -7,6 +7,8 @@ import java.util.UUID;
 public record ReportView(
     UUID id,
     UUID restaurantId,
+    String restaurantName,
+    String restaurantAddress,
     String state,
     long version,
     Instant createdAt,

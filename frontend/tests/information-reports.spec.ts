@@ -28,7 +28,7 @@ test("정보 오류 신고는 실패 재시도 키를 유지하고 처리 결과
     keys.push(route.request().headers()["idempotency-key"]!);
     expect(route.request().postDataJSON()).toEqual({
       restaurantId: "test-restaurant",
-      category: "ORIGIN_CHANGED",
+      category: "CONTACT",
       description: "표시판의 배추 원산지가 달라졌어요",
       mediaIds: [],
     });
@@ -41,8 +41,9 @@ test("정보 오류 신고는 실패 재시도 키를 유지하고 처리 결과
       json: {
         id: "test-report",
         restaurantName: "가상 테스트 신고 업소",
-        category: "ORIGIN_CHANGED",
+        category: "CONTACT",
         state: "RESOLVED",
+        createdAt: "2026-11-11T00:00:00Z",
         description: "표시판의 배추 원산지가 달라졌어요",
         mediaIds: [],
         resolutionReason:
@@ -52,6 +53,23 @@ test("정보 오류 신고는 실패 재시도 키를 유지하고 처리 결과
     }),
   );
   await page.goto("/information-reports/new?restaurantId=test-restaurant");
+  await page.getByRole("button", { name: "신고 접수" }).click();
+  await expect(page.getByText("어떤 정보가 다른지 적어 주세요.")).toBeVisible();
+  await expect(page.getByLabel("어떤 정보가 다른가요?")).toBeFocused();
+  expect(keys).toHaveLength(0);
+  const types = page.getByRole("group", { name: "신고 유형" });
+  await expect(types.getByRole("radio")).toHaveCount(5);
+  await expect(
+    types.getByRole("radio", { name: "원산지가 달라요" }),
+  ).toBeChecked();
+  // 라디오 단추는 화살표 키로 고른다.
+  await types.getByRole("radio", { name: "원산지가 달라요" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    types.getByRole("radio", { name: "전화번호가 달라요" }),
+  ).toBeChecked();
   await page
     .getByLabel("어떤 정보가 다른가요?")
     .fill("표시판의 배추 원산지가 달라졌어요");
@@ -67,6 +85,9 @@ test("정보 오류 신고는 실패 재시도 키를 유지하고 처리 결과
       "관리자가 변경된 표시판을 확인하고 이전 근거를 철회했습니다.",
     ),
   ).toBeVisible();
+  await expect(page.getByText("처리 완료", { exact: true })).toBeVisible();
+  await expect(page.getByText("올린 사진이 없어요.")).toBeVisible();
+  await expect(page.getByText("처리한 날")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,
