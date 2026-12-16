@@ -113,6 +113,22 @@ public class InformationReportRepository {
         .single();
   }
 
+  public long count(UUID owner, String state) {
+    return jdbc.sql(
+            "SELECT count(*) FROM app.information_report WHERE (:owner::uuid IS NULL OR owner_id=:owner) AND (:state::text IS NULL OR state=:state)")
+        .param("owner", owner)
+        .param("state", state)
+        .query(Long.class)
+        .single();
+  }
+
+  public InformationReports.Queue pendingQueue() {
+    return jdbc.sql(
+            "SELECT count(*) count,min(created_at) oldest_created_at FROM app.information_report WHERE state='PENDING'")
+        .query(InformationReports.Queue.class)
+        .single();
+  }
+
   public List<Row> list(UUID owner, String state, UUID cursor, int limit) {
     return jdbc.sql(
             SELECT

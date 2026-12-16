@@ -12,6 +12,67 @@
         },
         "type": "object"
       },
+      "AdminOverview": {
+        "properties": {
+          "informationReports": {
+            "$ref": "#/components/schemas/AdminOverviewQueue"
+          },
+          "latestIngestionJob": {
+            "$ref": "#/components/schemas/AdminOverviewJob"
+          },
+          "pendingMatches": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/AdminOverviewQueue"
+          }
+        },
+        "type": "object"
+      },
+      "AdminOverviewJob": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "quarantinedCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AdminOverviewQueue": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "oldestCreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Bounds": {
         "properties": {
           "east": {
@@ -128,6 +189,23 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "CodeRequest": {
+        "properties": {
+          "challenge": {
+            "pattern": "[A-Za-z0-9_-]{43}",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "[0-9]{6}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "code"
+        ],
         "type": "object"
       },
       "Component": {
@@ -439,6 +517,10 @@
           "nextCursor": {
             "format": "uuid",
             "type": "string"
+          },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1208,6 +1290,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "truncated": {
             "type": "boolean"
           }
@@ -1316,6 +1402,42 @@
         ],
         "type": "object"
       },
+      "PasswordRequest": {
+        "properties": {
+          "loginId": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 72,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "loginId",
+          "password"
+        ],
+        "type": "object"
+      },
+      "PasswordResponse": {
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "otpSecret": {
+            "type": "string"
+          },
+          "otpUri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "type": "object"
+      },
       "ProposedRestaurant": {
         "properties": {
           "address": {
@@ -1397,6 +1519,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "newLocation": {
+            "type": "boolean"
+          },
           "restaurantId": {
             "format": "uuid",
             "type": "string"
@@ -1447,6 +1572,10 @@
           "nextCursor": {
             "format": "uuid",
             "type": "string"
+          },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1595,8 +1724,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "restaurantAddress": {
+            "type": "string"
+          },
           "restaurantId": {
             "format": "uuid",
+            "type": "string"
+          },
+          "restaurantName": {
             "type": "string"
           },
           "reviews": {
@@ -1639,6 +1774,38 @@
           "expectedVersion",
           "reason"
         ],
+        "type": "object"
+      },
+      "RestaurantAdminSearchItem": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "businessStatus": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RestaurantAdminSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RestaurantAdminSearchItem"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "RestaurantAdminSnapshot": {
@@ -2707,6 +2874,14 @@
           },
           {
             "in": "query",
+            "name": "restaurantName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2790,6 +2965,31 @@
         ],
         "tags": [
           "admin-origin-controller"
+        ]
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "admin-overview-controller"
         ]
       }
     },
@@ -2929,6 +3129,41 @@
         ]
       }
     },
+    "/api/v1/admin/restaurants": {
+      "get": {
+        "operationId": "search_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantAdminSearchResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "admin-restaurant-controller"
+        ]
+      }
+    },
     "/api/v1/admin/restaurants/{id}": {
       "get": {
         "operationId": "detail_4",
@@ -3008,6 +3243,59 @@
         ],
         "tags": [
           "admin-restaurant-controller"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/code": {
+      "post": {
+        "operationId": "code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "admin-login-controller"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/password": {
+      "post": {
+        "operationId": "password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "admin-login-controller"
         ]
       }
     },

@@ -502,7 +502,7 @@
     ]
   },
   "final-product-validation": {
-    "plan": "docs/plans/active/final-product-validation.md",
+    "plan": "docs/plans/completed/final-product-validation.md",
     "checks": [
       "verify-harness",
       "doctor",

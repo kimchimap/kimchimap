@@ -2,7 +2,7 @@
 
 > 2026-09-08 범위 정정: 국내산 사용 항목이 확인된 업소만 수집·공개한다. 원산지 없는 일반음식점 전체 수집은 중단한다. 과거 수집 엔진 설명은 기술 이력이며 현재 실행 허용을 뜻하지 않는다. 미등록 업소는 제보·검수로 등록한다. [결정 기록](decisions/0015-domestic-only-scope.md).
 
-V1은 PostGIS 확장 존재를 검증한다. V2는 업소·외부 ID·scope·식재료·국가·법정/자발 표시 규칙·근거·불변 원산지 구성·철회·공개 포인터/이력·지정 테이블을 추가한다. V4는 수집 상태와 연락처, V5는 회원 식별·역할·상태·보안 변경 이력을 구현한다. 제보·미디어 모델은 후속 작업이다. 내부 ID는 UUID이며 외부 ID를 내부 PK로 쓰지 않는다. [결정](decisions/0005-origin-revisions.md)을 따른다.
+V1은 PostGIS 확장 존재를 검증한다. V2는 업소·외부 ID·scope·식재료·국가·근거·불변 원산지 구성·철회·공개 포인터/이력·지정 테이블을 추가한다. V4는 수집 상태와 연락처, V5는 회원 식별·역할·상태·보안 변경 이력을 구현한다. 제보·미디어 모델은 후속 작업이다. 내부 ID는 UUID이며 외부 ID를 내부 PK로 쓰지 않는다. [결정](decisions/0005-origin-revisions.md)을 따른다. V2가 만든 표시 규칙 표(`labeling_rule`)는 읽고 쓰는 코드가 없어 V21에서 지웠다.
 
 | 테이블 개념 | 필수 내용·제약 |
 | --- | --- |
@@ -10,7 +10,6 @@ V1은 PostGIS 확장 존재를 검증한다. V2는 업소·외부 ID·scope·식
 | restaurant_external_id | source_id + external_id UNIQUE, restaurant FK, 원천 상태 |
 | serving_scope | restaurant FK, 메뉴/제공 품목, 용도(SIDE_DISH/STEW/OTHER/UNKNOWN), 원문명, 범위 명시 수준 |
 | ingredient | 확장 가능한 code UNIQUE, 한국어명, 범주, 활성 상태 |
-| labeling_rule | 식재료·품목·용도·법정/자발·제도 출처·시행일/종료일; 법정 목록 하드코딩 금지 |
 | origin_record | scope FK, ingredient FK, 원문, 분류, evidence/source FK, 검수·유효·분쟁 상태, revision, supersedes FK |
 | origin_component | record FK, country FK nullable, 국내/국가 명시 수입/국가 미표기 수입; 비율 nullable |
 | country | ISO 국가 코드·한국어명; 미확인을 가짜 국가로 만들지 않음 |

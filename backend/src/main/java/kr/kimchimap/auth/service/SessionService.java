@@ -27,27 +27,48 @@ public class SessionService {
   private final MemberService members;
   private final Clock clock;
   private final Duration lifetime;
+  private final Duration administratorLifetime;
 
   public SessionService(
       SessionRepository repository,
       MemberService members,
       Clock clock,
-      @Value("${app.auth.session-lifetime:14d}") Duration lifetime) {
+      @Value("${app.auth.session-lifetime:14d}") Duration lifetime,
+      @Value("${app.auth.administrator-session-lifetime:12h}") Duration administratorLifetime) {
     if (lifetime.isNegative() || lifetime.isZero() || lifetime.compareTo(Duration.ofDays(14)) > 0)
       throw new IllegalArgumentException("세션 수명은 14일 이내여야 합니다.");
+    if (administratorLifetime.isNegative()
+        || administratorLifetime.isZero()
+        || administratorLifetime.compareTo(lifetime) > 0)
+      throw new IllegalArgumentException("관리자 세션 수명은 회원 세션 수명보다 길 수 없습니다.");
     this.repository = repository;
     this.members = members;
     this.clock = clock;
     this.lifetime = lifetime;
+    this.administratorLifetime = administratorLifetime;
   }
 
   public Issued create(MemberIdentity member) {
+    return create(member, false);
+  }
+
+  /** 비밀번호와 OTP를 모두 확인한 뒤에만 부른다. 관리 권한은 이 세션에서만 생긴다. */
+  public Issued createAdministrator(MemberIdentity member) {
+    return create(member, true);
+  }
+
+  private Issued create(MemberIdentity member, boolean administrator) {
     var current = members.requireActive(member.id());
     UUID id = UUID.randomUUID();
     String token = TokenSecrets.generate();
     String result =
         repository.create(
-            id, current.id(), current.securityVersion(), TokenSecrets.hash(token), lifetime);
+            id,
+            current.id(),
+            current.securityVersion(),
+            TokenSecrets.hash(token),
+            administrator ? administratorLifetime : lifetime,
+            administrator);
     if ("LIMIT".equals(result))
       throw new ApiException(
           HttpStatus.TOO_MANY_REQUESTS, "SESSION_LIMIT", "로그인된 기기에서 세션을 정리한 뒤 다시 시도해 주세요.");
@@ -58,7 +79,8 @@ public class SessionService {
             id,
             current.id(),
             current.securityVersion(),
-            Instant.ofEpochMilli(Long.parseLong(result))),
+            Instant.ofEpochMilli(Long.parseLong(result)),
+            administrator),
         token);
   }
 
@@ -87,11 +109,15 @@ public class SessionService {
         || !session.memberId().equals(subject)
         || version != session.securityVersion()
         || version != member.securityVersion()) throw invalid();
-    return new AuthenticatedMember(member.id(), session.id(), member.role());
+    return new AuthenticatedMember(
+        member.id(), session.id(), session.administrator() ? member.role() : "USER");
   }
 
   public void withdraw(UUID member) {
     var current = members.requireActive(member);
+    if (current.role().equals("ADMIN"))
+      throw new ApiException(
+          HttpStatus.CONFLICT, "ADMIN_WITHDRAWAL_UNAVAILABLE", "관리자 계정은 서버에서만 정지할 수 있습니다.");
     repository.revokeAll(member);
     members.changeSecurity(member, current.role(), "WITHDRAWN", "본인 회원 탈퇴", member.toString());
   }

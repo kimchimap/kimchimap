@@ -5,6 +5,7 @@
 #   deploy.sh rollback <api|web|db>
 #   deploy.sh cleanup
 #   deploy.sh status
+#   deploy.sh admin <create|password|reset-otp|suspend|activate> <관리자 아이디>
 #
 # deploy는 표준 입력으로 "이름=base64(값)" 줄을 받아 서버의 권한 600 파일에 보관한다.
 # 비밀값은 명령 인자와 출력에 쓰지 않는다.
@@ -28,7 +29,7 @@ PRUNE_SHARED="${PRUNE_SHARED:-1}"
 SERVICES="db api web"
 PROVIDED_REQUIRED="GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET"
 PROVIDED_OPTIONAL="DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL"
-GENERATED="MIGRATOR_PASSWORD APP_PASSWORD SEARCH_CURSOR_SECRET JWT_KEY_ID"
+GENERATED="MIGRATOR_PASSWORD APP_PASSWORD SEARCH_CURSOR_SECRET OTP_ENCRYPTION_KEY JWT_KEY_ID"
 DOCKER=(docker)
 LOCK_HELD=0
 LOGGED_IN=0
@@ -252,21 +253,37 @@ fetch_image() {
   [ "$actual" = "$wanted" ] || fail "이미지 아키텍처($actual)가 서버($wanted)와 다릅니다: $image"
 }
 
+remove_unstarted() {
+  # 시작에 실패한 컨테이너는 네트워크 설정이 덜 된 채 남을 수 있다. 다시 켜지 말고 지워서 새로 만들게 한다.
+  local stale
+  stale="$("${DOCKER[@]}" ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter status=created --filter status=dead)"
+  [ -n "$stale" ] || return 0
+  log "시작하지 못하고 남은 컨테이너를 지우고 새로 만듭니다."
+  # shellcheck disable=SC2086 # 컨테이너 ID 여러 개를 낱말로 나눠 넘긴다.
+  "${DOCKER[@]}" rm -f $stale >/dev/null
+}
+
 converge() {
+  remove_unstarted
   # 인자가 없으면 전체 서비스를 현재 설정으로 맞춘다.
   compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" --remove-orphans "$@"
 }
 
 verify() {
-  local _
+  local _ reason=""
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    if compose exec -T web wget -q -O /dev/null http://127.0.0.1:8081/index.html 2>/dev/null \
-      && compose exec -T web wget -q -O - http://api:8080/api/v1/system/status 2>/dev/null | grep -q '"UP"'; then
+    if ! compose exec -T web wget -q -T 5 -O /dev/null http://127.0.0.1:8081/index.html 2>/dev/null; then
+      reason="web 컨테이너가 화면 파일을 내주지 못합니다."
+    elif ! compose exec -T web wget -q -T 5 -O - http://api:8080/api/v1/system/status 2>/dev/null | grep -q '"UP"'; then
+      reason="web 컨테이너에서 api의 /api/v1/system/status가 UP으로 확인되지 않습니다."
+    else
       log "상태 확인 통과: 화면 파일과 /api/v1/system/status"
       return 0
     fi
     sleep 3
   done
+  log "상태 확인 실패 원인: $reason"
+  log "web 컨테이너의 네트워크와 포트: $("${DOCKER[@]}" inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}/ {{json .NetworkSettings.Ports}}' "$(compose ps -q web)" 2>/dev/null || printf '확인하지 못함')"
   return 1
 }
 
@@ -440,6 +457,31 @@ command_status() {
   done
 }
 
+# 가입 화면이 없는 관리자 계정을 DB에 넣고 고친다. 비밀번호는 화면과 명령 인자에 남기지 않고 표준 입력으로 넘긴다.
+command_admin() {
+  local action="${1:-}" login="${2:-}" password="" again=""
+  case "$action" in
+    create | password)
+      [ -t 0 ] || fail "비밀번호를 직접 입력할 수 있는 터미널에서 실행하세요."
+      read -rsp "관리자 비밀번호(12자 이상): " password; printf '\n'
+      read -rsp "한 번 더 입력: " again; printf '\n'
+      [ "$password" = "$again" ] || fail "두 비밀번호가 다릅니다."
+      ;;
+    reset-otp | suspend | activate) ;;
+    *) fail "관리자 명령은 create, password, reset-otp, suspend, activate입니다." ;;
+  esac
+  [ -n "$login" ] || fail "관리자 아이디를 지정하세요."
+  prepare_directories
+  acquire_lock
+  find_docker
+  [ -n "$(compose ps -q db 2>/dev/null)" ] || fail "먼저 서비스를 배포하세요."
+  printf '%s\n' "$password" | compose run --rm -T --no-deps \
+    -e DISCORD_OPS_WEBHOOK_URL= -e DISCORD_ERROR_WEBHOOK_URL= api \
+    "--app.admin.command=$action" "--app.admin.login-id=$login" \
+    --app.ingestion.worker-enabled=false --spring.main.banner-mode=off --logging.level.root=off \
+    || fail "관리자 계정을 처리하지 못했습니다: $action $login"
+}
+
 main() {
   local command="${1:-}"
   [ $# -gt 0 ] && shift
@@ -448,7 +490,8 @@ main() {
     rollback) command_rollback "$@" ;;
     cleanup) prepare_directories; acquire_lock; find_docker; cleanup_images ;;
     status) command_status ;;
-    *) fail "사용법: deploy.sh deploy|rollback|cleanup|status (docs/deployment.md 참고)" ;;
+    admin) command_admin "$@" ;;
+    *) fail "사용법: deploy.sh deploy|rollback|cleanup|status|admin (docs/deployment.md 참고)" ;;
   esac
 }
 

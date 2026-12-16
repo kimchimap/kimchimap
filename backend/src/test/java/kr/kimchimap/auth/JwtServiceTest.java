@@ -67,7 +67,7 @@ class JwtServiceTest {
     var token =
         service
             .decoder()
-            .decode(service.issue(new ActiveSession(sid, member, 0, now.plusSeconds(60))));
+            .decode(service.issue(new ActiveSession(sid, member, 0, now.plusSeconds(60), false)));
     assertThat(token.getSubject()).isEqualTo(member.toString());
     assertThat(token.getExpiresAt()).isEqualTo(now.plusSeconds(60));
     assertThat(token.getClaims().keySet())

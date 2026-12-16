@@ -83,7 +83,7 @@ public class ReportService {
     var input = change.submission();
     validate(input);
     if (!Objects.equals(input.restaurantId(), row.restaurantId()))
-      throw invalid("수정할 제보의 업소를 변경할 수 없습니다.");
+      throw invalid("수정할 제보의 가게를 변경할 수 없습니다.");
     media.attach(owner, input.mediaIds());
     UUID revision = UUID.randomUUID();
     reports.revision(revision, id, json.writeValueAsString(input), input.mediaIds());
@@ -127,7 +127,7 @@ public class ReportService {
       UUID restaurant = row.restaurantId();
       if (input.newRestaurant() != null) {
         if (!Boolean.TRUE.equals(change.locationReviewed()) || change.approvedScopeId() != null)
-          throw invalid("새 업소의 위치·주소·표시판을 확인하고 새 김치 품목으로 승인해 주세요.");
+          throw invalid("새 가게의 위치·주소·표시판을 확인하고 새 김치 품목으로 승인해 주세요.");
         if (input.claims().stream()
             .noneMatch(
                 claim ->
@@ -195,7 +195,12 @@ public class ReportService {
     var rows = reports.list(owner, state, cursor, limit + 1);
     boolean more = rows.size() > limit;
     var items = more ? rows.subList(0, limit) : rows;
-    return new ReportPage(items, more ? items.getLast().id() : null);
+    return new ReportPage(items, more ? items.getLast().id() : null, reports.count(owner, state));
+  }
+
+  @Transactional(readOnly = true)
+  public ReportPage.Queue pendingQueue() {
+    return reports.pendingQueue();
   }
 
   private void validate(ReportSubmission input) {
@@ -203,15 +208,15 @@ public class ReportService {
         || input.observedOn().isAfter(LocalDate.now(clock.withZone(SEOUL))))
       throw invalid("실제 관찰일과 공개 동의를 확인해 주세요.");
     if ((input.restaurantId() == null) == (input.newRestaurant() == null))
-      throw invalid("기존 업소 또는 새 업소 정보 중 하나를 선택해 주세요.");
+      throw invalid("기존 가게 또는 새 가게 정보 중 하나를 선택해 주세요.");
     if (input.newRestaurant() != null && input.scopeId() != null)
-      throw invalid("새 업소는 새 김치 품목으로 제보해 주세요.");
+      throw invalid("새 가게는 새 김치 품목으로 제보해 주세요.");
     if (input.restaurantId() != null && !reports.publishedRestaurant(input.restaurantId()))
-      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 업소를 찾을 수 없습니다.");
+      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 가게를 찾을 수 없습니다.");
     if (input.scopeId() != null
         && !reports.matchingScope(
             input.scopeId(), input.restaurantId(), input.scopeName(), input.usage()))
-      throw invalid("선택한 메뉴·용도가 업소 정보와 일치하지 않습니다.");
+      throw invalid("선택한 메뉴·용도가 가게 정보와 일치하지 않습니다.");
     if (new HashSet<>(input.mediaIds()).size() != input.mediaIds().size())
       throw invalid("같은 사진을 중복 첨부할 수 없습니다.");
     var ingredients = new HashSet<UUID>();
@@ -252,6 +257,8 @@ public class ReportService {
     return new ReportView(
         row.id(),
         row.restaurantId(),
+        row.restaurantName(),
+        row.restaurantAddress(),
         row.state(),
         row.version(),
         row.createdAt(),

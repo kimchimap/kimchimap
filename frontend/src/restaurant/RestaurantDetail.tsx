@@ -12,7 +12,7 @@ import { OriginBoard } from "../origin/OriginBoard";
 import { Skeleton } from "../ui/Skeleton";
 const statuses: Record<string, string> = {
   CURRENT: "현재 공개 정보",
-  DISPUTED: "상충 정보 · 검토 필요",
+  DISPUTED: "상충 정보, 검토 필요",
   UNAVAILABLE: "현재 유효한 정보 없음",
   EXPIRED: "유효기간 만료",
 };
@@ -55,7 +55,7 @@ function OriginClaim({
       <p>
         {selected
           ? "현재 대표 근거"
-          : "공개 이력 · 현재 대표 근거로 선정되지 않음"}
+          : "공개 이력 (현재 대표 근거로 선정되지 않음)"}
       </p>
       <strong>{classifications[claim.classification ?? ""] ?? "미확인"}</strong>
       <p>
@@ -64,12 +64,12 @@ function OriginClaim({
             (component) =>
               `${component.countryName ?? (component.kind === "IMPORTED_UNSPECIFIED" ? "국가 미표기 수입산" : "미확인")}${component.ratio != null ? ` ${Number((component.ratio * 100).toFixed(4))}%` : ""}`,
           )
-          .join(" · ")}
+          .join(", ")}
       </p>
       <blockquote>{claim.originalExpression || "원문 표현 없음"}</blockquote>
       <p>
-        {evidenceNames[claim.evidenceKind ?? ""] ?? "근거 종류 미확인"} ·{" "}
-        {claim.sourceName ?? "출처 미상"}
+        {evidenceNames[claim.evidenceKind ?? ""] ?? "근거 종류 미확인"} (출처:{" "}
+        {claim.sourceName ?? "미상"})
       </p>
       {claim.publicSummary && <p>{claim.publicSummary}</p>}
       <dl className="evidence-dates">
@@ -166,7 +166,7 @@ export function RestaurantDetail({ id }: { id: string }) {
       {session.member?.role === "ADMIN" && (
         <>
           <Link to={`/admin/restaurants/${encodeURIComponent(id)}`}>
-            업소 정보·정정 이력
+            가게 정보와 정정 이력 보기
           </Link>
           <Link
             to={`/admin/designations?restaurantId=${encodeURIComponent(id)}`}
@@ -195,8 +195,8 @@ export function RestaurantDetail({ id }: { id: string }) {
             {scope.origins?.map((origin) => (
               <section key={origin.ingredientId}>
                 <h4>
-                  {origin.ingredientName} ·{" "}
-                  {statuses[origin.status ?? ""] ?? "확인 필요"}
+                  {origin.ingredientName}{" "}
+                  <small>{statuses[origin.status ?? ""] ?? "확인 필요"}</small>
                 </h4>
                 {origin.status === "DISPUTED" && (
                   <p role="note">
@@ -226,12 +226,14 @@ export function RestaurantDetail({ id }: { id: string }) {
             <p>출처: {designation.sourceName}</p>
             <p>적용 품목: {designation.applicableItems}</p>
             <blockquote>{designation.criteriaOriginal}</blockquote>
-            <p>
-              인증 날짜 (자율표시제 지정일){" "}
-              {designation.designatedOn ?? "지정일 미제공"} · 만료일{" "}
-              {designation.expiresOn ?? "미상"} · 취소일{" "}
-              {designation.cancelledOn ?? "없음"}
-            </p>
+            <dl className="evidence-dates">
+              <dt>인증 날짜 (자율표시제 지정일)</dt>
+              <dd>{designation.designatedOn ?? "지정일 미제공"}</dd>
+              <dt>만료일</dt>
+              <dd>{designation.expiresOn ?? "미상"}</dd>
+              <dt>취소일</dt>
+              <dd>{designation.cancelledOn ?? "없음"}</dd>
+            </dl>
             <p>모든 부재료가 국내산인지 확인한 지정은 아니에요.</p>
           </section>
         ))}

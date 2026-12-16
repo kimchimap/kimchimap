@@ -51,6 +51,15 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     var created = request("POST", "/api/v1/reports", owner, body, key);
     assertThat(created.statusCode()).isEqualTo(201);
     String id = json.readTree(created.body()).path("id").asString();
+    for (var view :
+        List.of(
+            json.readTree(created.body()),
+            json.readTree(request("GET", "/api/v1/reports/" + id, owner, null, null).body()),
+            json.readTree(
+                request("GET", "/api/v1/admin/reports/" + id, admin, null, null).body()))) {
+      assertThat(view.path("restaurantName").asString()).isEqualTo("가상 테스트 제보 업소 " + restaurant);
+      assertThat(view.path("restaurantAddress").asString()).isEqualTo("테스트 주소");
+    }
     assertThat(
             json.readTree(request("POST", "/api/v1/reports", owner, body, key).body())
                 .path("id")
@@ -368,6 +377,12 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                 "SELECT count(*) FROM app.restaurant WHERE name=?", Integer.class, name))
         .isZero();
     assertThat(request("GET", "/api/v1/reports", owner, null, null).body()).contains(name);
+    var pending = json.readTree(request("GET", "/api/v1/reports/" + id, owner, null, null).body());
+    assertThat(
+            pending.path("restaurantId").isMissingNode() || pending.path("restaurantId").isNull())
+        .isTrue();
+    assertThat(pending.path("restaurantName").asString()).isEqualTo(name);
+    assertThat(pending.path("restaurantAddress").asString()).isEqualTo("테스트 서울 주소");
     var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
     assertThat(
             request("POST", "/api/v1/admin/reports/" + id + "/reviews", admin, decision, null)
@@ -381,6 +396,9 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     var approved =
         request("POST", "/api/v1/admin/reports/" + id + "/reviews", admin, decision, null);
     assertThat(approved.statusCode()).isEqualTo(200);
+    assertThat(json.readTree(approved.body()).path("restaurantName").asString()).isEqualTo(name);
+    assertThat(json.readTree(approved.body()).path("restaurantAddress").asString())
+        .isEqualTo("테스트 서울 주소");
     UUID restaurant =
         jdbc.queryForObject(
             "SELECT restaurant_id FROM app.report WHERE id=?", UUID.class, UUID.fromString(id));
@@ -543,6 +561,57 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(1);
   }
 
+  @Test
+  void adminOverviewAndListTotalsFollowPendingReports() throws Exception {
+    User owner = user(false), admin = user(true);
+    assertThat(request("GET", "/api/v1/admin/overview", owner, null, null).statusCode())
+        .isEqualTo(403);
+    assertThat(get("/api/v1/admin/overview").statusCode()).isEqualTo(401);
+    assertThat(request("GET", "/api/v1/admin/overview", admin, null, null).statusCode())
+        .isEqualTo(200);
+    long before =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+            .path("reports")
+            .path("count")
+            .asLong();
+    String id = create(owner, submission(restaurant(), null, image(owner), "DOMESTIC"));
+    var overview =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body());
+    assertThat(overview.path("reports").path("count").asLong()).isEqualTo(before + 1);
+    var oldest =
+        jdbc.queryForObject(
+            "SELECT min(created_at) FROM app.report WHERE state='PENDING'",
+            java.time.OffsetDateTime.class);
+    assertThat(java.time.Instant.parse(overview.path("reports").path("oldestCreatedAt").asString()))
+        .isEqualTo(oldest.toInstant());
+    var pending =
+        json.readTree(
+            request("GET", "/api/v1/admin/reports?state=PENDING&limit=1", admin, null, null)
+                .body());
+    assertThat(pending.path("items").size()).isEqualTo(1);
+    assertThat(pending.path("totalCount").asLong()).isEqualTo(before + 1);
+    create(owner, newLocation(owner, "가상 테스트 새 위치 가게 " + UUID.randomUUID()));
+    var mine = json.readTree(request("GET", "/api/v1/reports", owner, null, null).body());
+    assertThat(mine.path("totalCount").asLong()).isEqualTo(2);
+    assertThat(mine.path("items").get(0).path("newLocation").asBoolean()).isTrue();
+    assertThat(mine.path("items").get(1).path("newLocation").asBoolean()).isFalse();
+    assertThat(
+            request(
+                    "POST",
+                    "/api/v1/admin/reports/" + id + "/reviews",
+                    admin,
+                    review("REJECTED", 0, null, List.of()),
+                    null)
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(
+            json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+                .path("reports")
+                .path("count")
+                .asLong())
+        .isEqualTo(before + 1);
+  }
+
   private java.util.HashMap<String, Object> newLocation(User owner, String name) throws Exception {
     var body = new java.util.HashMap<>(submission(null, null, image(owner), "DOMESTIC"));
     body.remove("restaurantId");
@@ -557,7 +626,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private UUID restaurant() {

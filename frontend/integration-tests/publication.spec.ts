@@ -1,19 +1,49 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Report } from "../src/report/api";
+import { openMemberMenu } from "../tests/member";
+import { oneTimeCode } from "./one-time-code";
 
-async function login(page: Page, actor: "회원" | "관리자") {
+async function login(page: Page) {
   await page.goto("/login");
   await page.getByRole("link", { name: "카카오로 로그인" }).click();
-  await page
-    .getByRole("link", { name: `테스트 ${actor}`, exact: true })
-    .click();
-  await expect(page.getByRole("link", { name: "계정 관리" })).toBeVisible();
+  await page.getByRole("link", { name: "테스트 회원", exact: true }).click();
+  const nav = await openMemberMenu(page);
+  await expect(nav.getByRole("link", { name: "계정 관리" })).toBeVisible();
+}
+
+// 계정은 통합 브라우저 테스트 서버가 시작할 때 서버 명령과 같은 코드로 만든다.
+async function submitAdminPassword(page: Page) {
+  await page.getByLabel("아이디").fill("browser-admin");
+  await page.getByLabel("비밀번호").fill("browser-test-password");
+  await page.getByRole("button", { name: "계속", exact: true }).click();
+}
+
+async function linkAdminOtp(page: Page): Promise<string> {
+  await submitAdminPassword(page);
+  await expect(
+    page.getByRole("img", { name: "Google OTP 연결 QR 코드" }),
+  ).toBeVisible();
+  const secret = (await page.locator(".otp-key").innerText()).replace(
+    /\s/g,
+    "",
+  );
+  await page.getByLabel("인증번호").fill(oneTimeCode(secret));
+  await page.getByRole("button", { name: "연결하고 로그인" }).click();
+  return secret;
+}
+
+async function logout(page: Page) {
+  const nav = await openMemberMenu(page);
+  await nav.getByRole("button", { name: "로그아웃", exact: true }).click();
+  await expect(
+    nav.getByRole("link", { name: "로그인", exact: true }),
+  ).toBeVisible();
 }
 
 test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오류 신고를 연결한다", async ({
   page,
 }) => {
-  await login(page, "회원");
+  await login(page);
   const name = `테스트 가상 김치 가게 ${crypto.randomUUID().slice(0, 8)}`;
   await page.goto("/reports/new?latitude=37.5665&longitude=126.978");
   await page.getByLabel("가게 이름").fill(name);
@@ -46,13 +76,12 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
     context.fillText("TEST / 합성 원산지 자료", 10, 50);
     return canvas.toDataURL("image/png").split(",")[1]!;
   });
-  await page.getByLabel("사진 선택").setInputFiles({
+  await page.getByLabel("사진 고르기").setInputFiles({
     name: "test-proof.png",
     mimeType: "image/png",
     buffer: Buffer.from(image, "base64"),
   });
-  await page.getByRole("button", { name: "사진 첨부", exact: true }).click();
-  await expect(page.getByText("첨부 사진 1", { exact: false })).toBeVisible();
+  await expect(page.getByRole("img", { name: "1번째 사진" })).toBeVisible();
   await page.getByRole("checkbox", { name: /공개하는 데 동의/ }).check();
   const submitted = page.waitForResponse(
     (response) =>
@@ -71,34 +100,63 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await expect(page).toHaveURL(new RegExp(`/reports/${report.id}$`));
   await page.goto(`/admin/reports/${report.id}`);
   await expect(page.getByRole("alert")).toContainText("관리자만");
-  await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await expect(
-    page
-      .getByRole("navigation", { name: "회원 메뉴" })
-      .getByRole("link", { name: "로그인", exact: true }),
-  ).toBeVisible();
-  await login(page, "관리자");
+  await logout(page);
+  // 관리자 화면 주소로 바로 오면 관리자 로그인을 거쳐 그 화면으로 돌아온다.
   await page.goto(`/admin/reports/${report.id}`);
-  await page.getByLabel("검수 결과").selectOption("APPROVED");
-  await page.getByRole("checkbox", { name: /해당 김치 품목/ }).check();
-  await page.getByRole("checkbox", { name: /위치·주소·김치 표시판/ }).check();
-  await page.getByRole("checkbox", { name: /사진 1의 개인정보/ }).check();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "관리자 로그인" })
+    .click();
+  const otpSecret = await linkAdminOtp(page);
+  await expect(page).toHaveURL(new RegExp(`/admin/reports/${report.id}$`));
+  await page.getByLabel("승인", { exact: true }).check();
+  await page.getByRole("checkbox", { name: /이 김치 품목과 용도/ }).check();
+  await page.getByRole("checkbox", { name: /위치, 주소, 김치 표시판/ }).check();
+  await page
+    .getByRole("checkbox", { name: /사진 1에 개인정보가 없고/ })
+    .check();
   await page.getByLabel("검수 사유").fill("테스트 합성 표시판과 위치 확인");
   await page.getByRole("button", { name: "검수 결과 반영" }).click();
-  await expect(
-    page.getByRole("link", { name: "등록된 가게 보기" }),
-  ).toBeVisible();
-  const detail = await page
-    .getByRole("link", { name: "등록된 가게 보기" })
-    .getAttribute("href");
+  await page
+    .getByRole("dialog", { name: "이 제보를 승인할까요?" })
+    .getByRole("button", { name: "승인하기" })
+    .click();
+  const published = page.getByRole("link", { name: "공개된 가게 상세 보기" });
+  await expect(published).toBeVisible();
+  const detail = await published.getAttribute("href");
   expect(detail).toMatch(/^\/restaurants\/[0-9a-f-]+$/);
-  await page.getByRole("button", { name: "로그아웃", exact: true }).click();
+  await page.goto("/admin/restaurants");
+  await page.getByLabel("가게 이름").fill(name);
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
   await expect(
-    page
-      .getByRole("navigation", { name: "회원 메뉴" })
-      .getByRole("link", { name: "로그인", exact: true }),
+    page.getByRole("link", { name: new RegExp(name) }),
   ).toBeVisible();
-  await login(page, "회원");
+  // 관리자 계정으로 기존 서비스도 쓴다.
+  await page.goto(detail!);
+  await page.getByRole("button", { name: "좋아요 추가" }).click();
+  await expect(page.getByText("좋아요 1개", { exact: true })).toBeVisible();
+  await page.goto("/likes");
+  await expect(
+    page.getByRole("link", { name: new RegExp(name) }),
+  ).toBeVisible();
+  // 넓은 화면의 관리자 화면에는 회원 메뉴가 없어 공개 화면에서 로그아웃한다.
+  await page.goto("/");
+  await logout(page);
+  // 두 번째 로그인부터는 QR 없이 새 인증번호만 묻는다. 한 번 쓴 번호는 받지 않으므로 다음 번호를 쓴다.
+  await page.goto("/admin/login");
+  await submitAdminPassword(page);
+  await expect(
+    page.getByRole("heading", { name: "인증번호 확인" }),
+  ).toBeVisible();
+  await page.getByLabel("인증번호").fill(oneTimeCode(otpSecret, 1));
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "로그인", exact: true })
+    .click();
+  await expect(page).toHaveURL("/admin");
+  await page.goto("/");
+  await logout(page);
+  await login(page);
   await page.goto("/");
   for (const filter of ["국산 배추", "국산 고춧가루", "둘 다 국산"]) {
     await page.getByRole("button", { name: filter, exact: true }).click();
@@ -115,7 +173,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
     page.getByText("인증 날짜 (국산김치맵 제보 승인)", { exact: true }).first(),
   ).toBeVisible();
   await page.getByRole("button", { name: "좋아요 추가" }).click();
-  await expect(page.getByText("좋아요 1개", { exact: true })).toBeVisible();
+  await expect(page.getByText("좋아요 2개", { exact: true })).toBeVisible();
   await page.goto("/likes");
   await expect(
     page.getByRole("link", { name: new RegExp(name) }),
@@ -125,7 +183,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await page
     .getByLabel("어떤 정보가 다른가요?")
     .fill("테스트 업소 전화번호 확인 요청");
-  await page.getByLabel("신고 유형").selectOption("CONTACT");
+  await page.getByRole("radio", { name: "전화번호가 달라요" }).check();
   await page.getByRole("button", { name: "신고 접수", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "신고 상세", exact: true }),

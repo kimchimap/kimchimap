@@ -74,17 +74,21 @@ API_PROXY_TARGET=http://127.0.0.1:18080 ./scripts/harness dev-frontend
 
 사진은 기본적으로 백엔드 실행 디렉터리 `.local/media`에 저장한다. `MEDIA_ROOT`를 웹 루트 밖 절대 경로로 지정하면 worktree 간 같은 저장소를 사용할 수 있다. 기존 파일을 자동 삭제하지 않는다. JPEG/PNG만 지원하며 원본·미승인 정제본은 권한 검증한다. 단독 업로드는 제보 접수가 아니고 24시간 후 미연결 정리 대상이다. 정리 주기·묶음 크기·보존 기간은 `app.media.cleanup-delay`와 `app.media.cleanup.*` 설정이며 기본값과 근거는 [보존 결정](decisions/0019-unused-resource-retention.md)에 있다.
 
-관리자 지정은 실제 로그인 뒤 회원 UUID·대상·사유를 검토하고 서버 실행자가 계획을 확인한다.
+관리자 계정은 카카오 회원과 별개이며 서버 명령으로만 만든다. 비밀번호는 명령 인자로 받지 않으므로 아래처럼 입력받아 넘긴다.
 
 ```sh
-./scripts/runtime backend/gradlew -p backend memberAdmin -PmemberId='<회원 UUID>' -PmemberRole=ADMIN -PmemberReason='검수 담당자 지정'
+read -rs ADMIN_PASSWORD
 ```
 
-승인된 대상에만 `-PmemberApply=true`를 추가한다. USER로 되돌리는 것도 명시적으로 실행한다. 실제 회원 권한은 이번 자동 작업에서 변경하지 않았다.
+```sh
+printf '%s\n' "$ADMIN_PASSWORD" | ./scripts/runtime backend/gradlew -p backend -q adminAccount -PadminCommand=create -PadminId=<아이디>
+```
+
+`adminCommand`는 `create`, `password`, `reset-otp`, `suspend`, `activate`다. 로그인 주소는 `http://localhost:5173/admin/login`이고 첫 로그인에서 Google OTP를 연결한다. `OTP_ENCRYPTION_KEY`(32바이트 이상)를 `.local/integrations.env`에 두지 않으면 서버를 다시 켤 때마다 키가 바뀌므로 `reset-otp` 뒤 다시 연결해야 한다.
 
 ## 세션 설정
 
-로컬 JWT_PRIVATE_KEY_PATH 미설정 시 메모리 RSA 키를 사용한다. 재시작 후 Access Token은 무효이며 유효한 Refresh 세션으로 갱신한다. 운영은 RSA 개인 JWK 경로·JWT_KEY_ID가 필요하고 이전 공개키는 JWT_VERIFICATION_KEYS_PATH에 JWK Set으로 제공한다. 기본 Access Token은 10분, 세션 절대 수명은 14일이며 운영 안전 검증을 적용한다. SEARCH_CURSOR_SECRET은 운영에서 32바이트 이상이다.
+로컬 JWT_PRIVATE_KEY_PATH 미설정 시 메모리 RSA 키를 사용한다. 재시작 후 Access Token은 무효이며 유효한 Refresh 세션으로 갱신한다. 운영은 RSA 개인 JWK 경로·JWT_KEY_ID가 필요하고 이전 공개키는 JWT_VERIFICATION_KEYS_PATH에 JWK Set으로 제공한다. 기본 Access Token은 10분, 세션 절대 수명은 회원 14일, 관리자 12시간이며 운영 안전 검증을 적용한다. SEARCH_CURSOR_SECRET은 운영에서 32바이트 이상이다.
 
 갱신·로그아웃은 `/api/v1/auth/csrf`의 토큰과 동일 Origin을 요구한다. 토큰은 브라우저 메모리·HttpOnly 쿠키를 분리하며 사용자 캐시는 로그아웃 때 제거한다. 자세한 키 교체·장애 정책은 [보안](security.md)을 따른다.
 

@@ -102,7 +102,9 @@ class AuthSessionIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(403);
     members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 권한 변경", "test-operator");
     assertThat(me(access).statusCode()).isEqualTo(401);
-    var admin = sessions.create(members.requireActive(member.id()));
+    var withoutOtp = sessions.create(members.requireActive(member.id()));
+    assertThat(me(jwt.issue(withoutOtp.session())).body()).contains("USER").doesNotContain("ADMIN");
+    var admin = sessions.createAdministrator(members.requireActive(member.id()));
     assertThat(me(jwt.issue(admin.session())).body()).contains("ADMIN");
     members.changeSecurity(member.id(), "ADMIN", "SUSPENDED", "테스트 정지", "test-operator");
     assertThat(me(jwt.issue(admin.session())).statusCode()).isEqualTo(401);

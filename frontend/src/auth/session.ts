@@ -80,6 +80,27 @@ async function csrfHeaders(): Promise<Headers> {
   return new Headers({ "X-CSRF-TOKEN": csrf.token });
 }
 
+/** 쿠키로 인증하는 요청을 보낸다. 거절되면 서버가 준 오류 코드를 함께 던진다. */
+export async function postWithCsrf(
+  path: string,
+  body: unknown,
+): Promise<Response> {
+  const headers = await csrfHeaders();
+  headers.set("Content-Type", "application/json");
+  const response = await fetch(path, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok)
+    throw new ApiError(response.status, await problemCode(response));
+  return response;
+}
+
 export function refreshSession(): Promise<void> {
   if (refreshFlight) return refreshFlight;
   const epoch = generation;
@@ -119,6 +140,14 @@ export function refreshSession(): Promise<void> {
   return refreshFlight;
 }
 
+// 같은 409라도 까닭이 다르므로 서버가 준 오류 코드를 함께 전한다.
+async function problemCode(response: Response): Promise<string | undefined> {
+  const problem = (await response.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  return typeof problem?.code === "string" ? problem.code : undefined;
+}
+
 export async function authenticatedFetch(
   path: string,
   options: RequestInit = {},
@@ -153,7 +182,8 @@ export async function authenticatedFetch(
     response = await send();
   }
   if (response.status === 401) clear("expired", true);
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok)
+    throw new ApiError(response.status, await problemCode(response));
   return response;
 }
 
@@ -183,6 +213,23 @@ export function restoreSession(): Promise<void> {
     restoreFlight = null;
   });
   return restoreFlight;
+}
+
+/** 새 세션 쿠키를 받는 로그인을 하고, 이 탭과 다른 탭에 남은 앞선 로그인을 비운 뒤 새로 읽는다. */
+export async function adoptSession(signIn: () => Promise<void>): Promise<void> {
+  await restoreFlight;
+  await exclusive(signIn);
+  clear("anonymous", true);
+  state = { status: "unknown", member: null };
+  await restoreSession();
+  if (sessionSnapshot().status !== "authenticated") throw new ApiError(503);
+}
+
+// 서버에 닿지 못해 확인하지 못한 로그인 상태를 이용자가 다시 확인할 때 쓴다.
+export function retrySession(): Promise<void> {
+  if (state.status === "unavailable")
+    state = { status: "unknown", member: null };
+  return restoreSession();
 }
 
 export async function logout(all = false): Promise<void> {

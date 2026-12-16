@@ -22,9 +22,10 @@ public class AdminOriginController {
   @GetMapping("/origins")
   public OriginAdministration.Groups list(
       @RequestParam(required = false) String status,
+      @RequestParam(required = false) String restaurantName,
       @RequestParam(defaultValue = "20") int limit,
       @RequestParam(defaultValue = "0") int offset) {
-    return origins.list(status, limit, offset);
+    return origins.list(status, restaurantName, limit, offset);
   }
 
   @GetMapping("/origins/{scope}/{ingredient}")

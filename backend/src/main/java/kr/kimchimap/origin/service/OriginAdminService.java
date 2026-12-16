@@ -22,19 +22,25 @@ public class OriginAdminService {
   }
 
   @Transactional(readOnly = true)
-  public OriginAdministration.Groups list(String status, int limit, int offset) {
+  public OriginAdministration.Groups list(
+      String status, String restaurantName, int limit, int offset) {
+    String name =
+        restaurantName == null || restaurantName.isBlank() ? null : restaurantName.strip();
     if (limit < 1
         || limit > 50
         || offset < 0
         || offset > 10000
+        || name != null && name.length() > 200
         || status != null && !List.of("CURRENT", "DISPUTED", "UNAVAILABLE").contains(status))
-      throw invalid("목록 상태·조회 범위를 확인해 주세요.");
-    var rows = repository.groups(status, limit + 1, offset);
+      throw invalid("목록 상태·가게 이름·조회 범위를 확인해 주세요.");
+    String pattern = name == null ? null : containing(name);
+    var rows = repository.groups(status, pattern, limit + 1, offset);
     boolean more = rows.size() > limit;
     return new OriginAdministration.Groups(
         more ? rows.subList(0, limit) : rows,
         more && offset + limit <= 10000 ? offset + limit : null,
-        more && offset + limit > 10000);
+        more && offset + limit > 10000,
+        repository.count(status, pattern));
   }
 
   @Transactional(
@@ -70,6 +76,11 @@ public class OriginAdminService {
     publication.republish(input.scopeId(), input.ingredientId(), actor);
     repository.audit(input, actor);
     return detail(input.scopeId(), input.ingredientId());
+  }
+
+  // 이름에 든 %, _, \\를 검색 기호가 아니라 글자로 찾는다.
+  private static String containing(String text) {
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
   }
 
   private static void checkSize(int size) {

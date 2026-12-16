@@ -23,13 +23,14 @@ class OriginValueTest {
             List.of(
                 new Component(DOMESTIC, "KR", null),
                 new Component(IMPORTED_SPECIFIED, "CN", null)));
-    assertThat(List.of(unknown, imported, mixed)).allMatch(value -> !value.isPureDomestic());
+    assertThat(List.of(unknown, imported, mixed))
+        .allMatch(value -> value.classification() != DOMESTIC);
     assertThat(unknown).isNotEqualTo(imported);
     assertThat(mixed.components()).allMatch(c -> c.ratio() == null);
     assertThat(
             new OriginValue(DOMESTIC, List.of(new Component(DOMESTIC, "KR", null)))
-                .isPureDomestic())
-        .isTrue();
+                .classification())
+        .isEqualTo(DOMESTIC);
   }
 
   @Test

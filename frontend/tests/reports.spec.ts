@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { noSidewaysScroll, pixel, signIn } from "./member";
 
 for (const newLocation of [false, true]) {
-  test(`${newLocation ? "신규 위치" : "기존 업소"} 제보에서 응답 실패 후 중복 요청 키를 유지한다`, async ({
+  test(`${newLocation ? "신규 위치" : "기존 가게"} 제보에서 응답 실패 후 중복 요청 키를 유지한다`, async ({
     page,
   }) => {
     await page.route("**/api/v1/auth/csrf", (route) =>
@@ -42,6 +43,9 @@ for (const newLocation of [false, true]) {
     await page.route("**/api/v1/media", (route) =>
       route.fulfill({ status: 201, json: { id: "test-photo" } }),
     );
+    await page.route("**/api/v1/media/test-photo", (route) =>
+      route.fulfill({ contentType: "image/png", body: pixel }),
+    );
     const keys: string[] = [];
     await page.route("**/api/v1/reports", (route) => {
       keys.push(route.request().headers()["idempotency-key"]!);
@@ -77,13 +81,17 @@ for (const newLocation of [false, true]) {
       .selectOption("00000000-0000-4000-8000-000000000001");
     await page.getByLabel("원산지 구분").selectOption("DOMESTIC");
     await page.getByLabel("표시판 원문").fill("배추: 국내산");
-    await page.getByLabel("사진 선택").setInputFiles({
+    await expect(page.getByLabel("기존 품목 선택")).toHaveCount(0);
+    // 사진은 고르는 즉시 올라가고 올린 사진 칸에 미리보기가 보인다.
+    await page.getByLabel("사진 고르기").setInputFiles({
       name: "test-proof.png",
       mimeType: "image/png",
       buffer: Buffer.from("controlled-test-image"),
     });
-    await page.getByRole("button", { name: "사진 첨부", exact: true }).click();
-    await expect(page.getByText("첨부 사진 1", { exact: false })).toBeVisible();
+    await expect(page.getByRole("img", { name: "1번째 사진" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "1번째 사진 빼기" }),
+    ).toBeVisible();
     await page.getByRole("checkbox", { name: /공개하는 데 동의/ }).check();
     await page.getByRole("button", { name: "제보 제출", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("목록을 확인");
@@ -95,13 +103,234 @@ for (const newLocation of [false, true]) {
     await page.getByRole("button", { name: "제보 제출", exact: true }).click();
     await expect.poll(() => keys.length).toBe(3);
     expect(keys[2]).not.toBe(keys[1]);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > innerWidth,
-      ),
-    ).toBe(false);
+    await noSidewaysScroll(page);
   });
 }
+
+test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제보를 두고 나가기 전에 묻는다", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/v1/catalogs/ingredients", (route) =>
+    route.fulfill({
+      json: [
+        { id: "00000000-0000-4000-8000-000000000001", name: "배추" },
+        { id: "00000000-0000-4000-8000-000000000002", name: "고춧가루" },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/catalogs/countries", (route) =>
+    route.fulfill({ json: [{ code: "KR", name: "대한민국" }] }),
+  );
+  let sent = 0;
+  await page.route("**/api/v1/reports", (route) => {
+    sent++;
+    return route.fulfill({ status: 201, json: { id: "test-report" } });
+  });
+  await page.goto("/reports/new?latitude=37.5665&longitude=126.978");
+  await expect(page.getByText("위도 37.56650, 경도 126.97800")).toBeVisible();
+  await page.getByRole("button", { name: "제보 제출", exact: true }).click();
+  const name = page.getByLabel("가게 이름");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("가게 이름을 적어 주세요.")).toBeVisible();
+  await expect(
+    page.getByText("표시판 사진을 1장 이상 올려 주세요."),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "아직 채우지 않은 칸이 있어요. 표시된 칸을 확인하고 다시 제출해 주세요.",
+    ),
+  ).toBeVisible();
+  expect(sent).toBe(0);
+
+  // 같은 식재료는 두 번 고를 수 없다.
+  await page
+    .getByLabel("식재료", { exact: true })
+    .selectOption("00000000-0000-4000-8000-000000000001");
+  await page.getByRole("button", { name: "식재료 추가", exact: true }).click();
+  await expect(
+    page
+      .getByLabel("식재료", { exact: true })
+      .nth(1)
+      .getByRole("option", { name: "배추" }),
+  ).toBeDisabled();
+
+  await name.fill("가상 테스트 가게");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "국산김치맵" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "작성하던 제보를 두고 나갈까요?",
+  });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toHaveValue("가상 테스트 가게");
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "국산김치맵" })
+    .click();
+  await dialog.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/");
+  await noSidewaysScroll(page);
+});
+
+test("위치를 고르지 않고 제보 화면에 오면 지도로 보낸다", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/reports/new");
+  await expect(
+    page.getByRole("heading", { name: "제보할 가게 위치를 먼저 골라 주세요" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "지도로 가기" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("내 제보는 빈 상태 두 가지를 구분하고 상세에서 확인을 거쳐 철회한다", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/v1/catalogs/ingredients", (route) =>
+    route.fulfill({
+      json: [
+        { id: "00000000-0000-4000-8000-000000000001", name: "배추" },
+        { id: "00000000-0000-4000-8000-000000000002", name: "고춧가루" },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/catalogs/countries", (route) =>
+    route.fulfill({
+      json: [
+        { code: "KR", name: "대한민국" },
+        { code: "CN", name: "중국" },
+      ],
+    }),
+  );
+  let state = "PENDING";
+  await page.route("**/api/v1/reports?*", (route) => {
+    const wanted = new URL(route.request().url()).searchParams.get("state");
+    return route.fulfill({
+      json: {
+        items:
+          wanted && wanted !== state
+            ? []
+            : [
+                {
+                  id: "test-report",
+                  restaurantName: "가상 테스트 가게",
+                  state,
+                  createdAt: "2026-12-15T06:24:00Z",
+                },
+              ],
+      },
+    });
+  });
+  await page.route("**/api/v1/media/test-photo", (route) =>
+    route.fulfill({ contentType: "image/png", body: pixel }),
+  );
+  await page.route("**/api/v1/restaurants/test-restaurant", (route) =>
+    route.fulfill({
+      json: { id: "test-restaurant", name: "가상 테스트 가게", scopes: [] },
+    }),
+  );
+  await page.route("**/api/v1/reports/test-report", (route) =>
+    route.fulfill({
+      json: {
+        id: "test-report",
+        restaurantId: "test-restaurant",
+        restaurantName: "가상 테스트 가게",
+        restaurantAddress: "테스트 주소",
+        state,
+        version: state === "PENDING" ? 1 : 2,
+        createdAt: "2026-12-15T06:24:00Z",
+        submission: {
+          restaurantId: "test-restaurant",
+          scopeName: "테스트 반찬 김치",
+          usage: "SIDE_DISH",
+          observedOn: "2026-12-12",
+          claims: [
+            {
+              ingredientId: "00000000-0000-4000-8000-000000000001",
+              classification: "DOMESTIC",
+              components: [{ kind: "DOMESTIC", countryCode: "KR" }],
+              originalExpression: "배추: 국내산",
+            },
+            {
+              ingredientId: "00000000-0000-4000-8000-000000000002",
+              classification: "IMPORTED_SPECIFIED",
+              components: [{ kind: "IMPORTED_SPECIFIED", countryCode: "CN" }],
+              originalExpression: "고춧가루: 중국산",
+            },
+          ],
+          mediaIds: ["test-photo"],
+          publicationConsent: true,
+        },
+        reviews: [],
+      },
+    }),
+  );
+  let withdrawals = 0;
+  await page.route("**/api/v1/reports/test-report/withdraw", (route) => {
+    withdrawals++;
+    expect(route.request().postDataJSON()).toEqual({
+      expectedVersion: 1,
+      reason: "잘못 올렸어요",
+    });
+    state = "WITHDRAWN";
+    return route.fulfill({ json: { id: "test-report", state, version: 2 } });
+  });
+
+  await page.goto("/reports");
+  await page.getByLabel("제보 상태").selectOption("APPROVED");
+  await expect(
+    page.getByRole("heading", { name: "‘승인’ 상태인 제보가 없어요" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "전체 보기" }).click();
+  const row = page.getByRole("link", { name: /가상 테스트 가게/ });
+  await expect(row).toContainText("검토 대기");
+  await expect(row).toContainText("제보한 날 2026. 12. 15.");
+  await row.click();
+
+  await expect(
+    page.getByRole("heading", { name: "가상 테스트 가게" }),
+  ).toBeVisible();
+  await expect(page.getByText("테스트 주소")).toBeVisible();
+  await expect(
+    page.getByText(/관리자가 표시판 사진과 내용을 확인하고 있어요/),
+  ).toBeVisible();
+  const cards = page.locator(".claim-card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("국내산");
+  await expect(cards.nth(1)).toContainText("수입산, 국가 명시");
+  await expect(cards.nth(1)).toContainText("중국");
+  await expect(cards.nth(1)).not.toHaveClass(/is-domestic/);
+  await expect(
+    page.getByRole("img", { name: "제출한 원산지 표시판 1" }),
+  ).toBeVisible();
+
+  const withdraw = page.getByRole("button", { name: "제보 철회", exact: true });
+  await withdraw.click();
+  await expect(page.getByText("철회하는 까닭을 적어 주세요.")).toBeVisible();
+  await expect(page.getByLabel("철회 사유")).toBeFocused();
+  await page.getByLabel("철회 사유").fill("잘못 올렸어요");
+  await withdraw.click();
+  const dialog = page.getByRole("dialog", { name: "제보를 철회할까요?" });
+  await dialog.getByRole("button", { name: "그만두기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(withdraw).toBeFocused();
+  expect(withdrawals).toBe(0);
+  await withdraw.click();
+  await dialog.getByRole("button", { name: "철회하기" }).click();
+  await expect(page.getByRole("status")).toContainText("제보를 철회했어요.");
+  await expect(
+    page.getByText("내가 철회한 제보예요. 더 고칠 수 없어요."),
+  ).toBeVisible();
+  await expect(withdraw).toHaveCount(0);
+  expect(withdrawals).toBe(1);
+  await noSidewaysScroll(page);
+});
 
 test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", async ({ page }) => {
   await page.route("**/api/v1/auth/csrf", (route) =>
@@ -120,6 +349,12 @@ test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", as
   );
   await page.route("**/api/v1/restaurants/test-restaurant", (route) =>
     route.fulfill({ json: { id: "test-restaurant", scopes: [] } }),
+  );
+  await page.route("**/api/v1/admin/overview", (route) =>
+    route.fulfill({ json: { reports: { count: 1 } } }),
+  );
+  await page.route("**/api/v1/admin/reports?*", (route) =>
+    route.fulfill({ json: { items: [], totalCount: 0 } }),
   );
   await page.route("**/api/v1/admin/reports/test-report", (route) =>
     route.fulfill({
@@ -153,18 +388,30 @@ test("관리자 검수 충돌은 공개 성공으로 표시하지 않는다", as
     });
   });
   await page.goto("/admin/reports/test-report");
-  await page.getByLabel("검수 결과").selectOption("APPROVED");
-  await page.getByLabel("검수 사유").fill("테스트 표시판 확인");
+  await page.getByLabel("승인", { exact: true }).check();
+  await page.getByRole("button", { name: "검수 결과 반영" }).click();
+  const form = page.locator("form");
+  await expect(form.getByRole("alert")).toContainText(
+    "빨갛게 표시한 곳을 확인해 주세요",
+  );
   await page
     .getByRole("checkbox", {
-      name: "표시판의 원산지가 해당 김치 품목·용도에 적용됨을 확인했어요.",
+      name: "표시판의 원산지가 이 김치 품목과 용도에 해당하는지 확인했어요. (필수)",
     })
     .check();
+  await page.getByLabel("검수 사유").fill("테스트 표시판 확인");
   await page.getByRole("button", { name: "검수 결과 반영" }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    "그사이 내용이 바뀌었어요",
+  await page
+    .getByRole("dialog", { name: "이 제보를 승인할까요?" })
+    .getByRole("button", { name: "승인하기" })
+    .click();
+  await expect(form.getByRole("alert")).toContainText(
+    "다른 관리자가 이 제보를 먼저 처리했어요",
   );
+  await expect(page.getByText("검수 결과를 반영했어요.")).toHaveCount(0);
+  await expect(page.getByLabel("검수 사유")).toHaveValue("테스트 표시판 확인");
   await expect(
-    page.getByText("상태: 검수 대기", { exact: true }),
+    page.locator(".title-row").getByText("검토 대기", { exact: true }),
   ).toBeVisible();
+  await noSidewaysScroll(page);
 });

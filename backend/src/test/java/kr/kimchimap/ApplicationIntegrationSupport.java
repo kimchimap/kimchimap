@@ -8,8 +8,12 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.Map;
+import kr.kimchimap.auth.service.SessionService;
+import kr.kimchimap.member.dto.MemberIdentity;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -105,6 +109,18 @@ public abstract class ApplicationIntegrationSupport {
     } catch (IOException exception) {
       throw new IllegalStateException(exception);
     }
+  }
+
+  /** 관리자 권한은 OTP까지 확인한 세션에만 있으므로 관리자면 그 세션을 만든다. */
+  protected static SessionService.Issued signIn(SessionService sessions, MemberIdentity member) {
+    return member.role().equals("ADMIN")
+        ? sessions.createAdministrator(member)
+        : sessions.create(member);
+  }
+
+  /** 조회는 DB 시각으로 공개 여부를 판단하므로 컨테이너와 이 컴퓨터의 시계가 달라도 흔들리지 않게 한다. */
+  protected Instant databaseNow() {
+    return jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", OffsetDateTime.class).toInstant();
   }
 
   protected String base() {

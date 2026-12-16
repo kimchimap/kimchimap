@@ -54,6 +54,27 @@ describe("브라우저 인증 세션", () => {
     local.mockRestore();
   });
 
+  it("거절된 요청은 상태와 서버 오류 코드를 함께 전하고, 본문이 없으면 상태만 전한다", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await session.refreshSession();
+    fetch.mockImplementationOnce(() =>
+      Promise.resolve(json({ code: "RESTAURANT_SOURCE_CONFLICT" }, 409)),
+    );
+    await expect(
+      session.authenticatedFetch("/api/v1/admin/matches/review"),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "RESTAURANT_SOURCE_CONFLICT",
+    });
+    fetch.mockImplementationOnce(() =>
+      Promise.resolve(new Response(null, { status: 503 })),
+    );
+    await expect(
+      session.authenticatedFetch("/api/v1/admin/matches/review"),
+    ).rejects.toMatchObject({ status: 503, code: undefined });
+  });
+
   it("탭 잠금 안에서 쿠키 갱신을 수행한다", async () => {
     const fetch = server();
     const lock = vi.fn((_name: string, action: () => Promise<void>) =>
@@ -161,6 +182,31 @@ describe("브라우저 인증 세션", () => {
     await session.restoreSession();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("확인하지 못한 로그인 상태는 이용자가 다시 시도할 때만 다시 확인한다", async () => {
+    const fetch = vi.fn((url: string, options?: RequestInit) => {
+      void url;
+      void options;
+      return Promise.resolve(new Response(null, { status: 503 }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    await session.restoreSession();
+    expect(session.sessionSnapshot().status).toBe("unavailable");
+    fetch.mockImplementation(server());
+    await session.retrySession();
+    expect(session.sessionSnapshot().status).toBe("authenticated");
+  });
+
+  it("로그아웃한 상태에서는 다시 시도해도 쿠키로 로그인을 되살리지 않는다", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await session.restoreSession();
+    await session.logout();
+    fetch.mockClear();
+    await session.retrySession();
+    expect(session.sessionSnapshot().status).toBe("anonymous");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("계정 종료 요청", () => {
@@ -225,4 +271,47 @@ it("로그아웃 뒤 남은 보호 요청은 쿠키로 세션을 다시 갱신�
     session.authenticatedFetch("/api/v1/reports"),
   ).rejects.toMatchObject({ status: 401 });
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("관리자로 로그인하면 앞선 회원 자료를 비우고 새 세션으로 바꾼다", async () => {
+  const fetch = server();
+  vi.stubGlobal("fetch", fetch);
+  const clearCache = vi.fn();
+  disconnect = session.connectSession(clearCache);
+  await session.restoreSession();
+  fetch.mockClear();
+  await session.adoptSession(async () => {
+    await session.refreshSession();
+  });
+  expect(clearCache).toHaveBeenCalledTimes(1);
+  expect(session.sessionSnapshot().status).toBe("authenticated");
+  expect(
+    fetch.mock.calls.filter(([url]) => url.endsWith("/members/me")),
+  ).toHaveLength(1);
+});
+
+it("로그인이 거절되면 지금 로그인 상태를 그대로 둔다", async () => {
+  vi.stubGlobal("fetch", server());
+  await session.restoreSession();
+  await expect(
+    session.adoptSession(() => Promise.reject(new Error("거절"))),
+  ).rejects.toThrow("거절");
+  expect(session.sessionSnapshot().status).toBe("authenticated");
+});
+
+it("쿠키 요청이 거절되면 서버 오류 코드를 전한다", async () => {
+  const fetch = server();
+  vi.stubGlobal("fetch", fetch);
+  fetch.mockImplementationOnce(() =>
+    Promise.resolve(json({ token: "test-csrf", headerName: "X-CSRF-TOKEN" })),
+  );
+  fetch.mockImplementationOnce((_url, options) => {
+    const headers = new Headers(options?.headers);
+    expect(headers.get("X-CSRF-TOKEN")).toBe("test-csrf");
+    expect(options?.body).toBe('{"code":"123456"}');
+    return Promise.resolve(json({ code: "ADMIN_CODE_INVALID" }, 401));
+  });
+  await expect(
+    session.postWithCsrf("/api/v1/auth/admin/code", { code: "123456" }),
+  ).rejects.toMatchObject({ status: 401, code: "ADMIN_CODE_INVALID" });
 });

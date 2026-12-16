@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.*;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -88,6 +87,48 @@ class OriginCorrectionIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(200);
   }
 
+  @Test
+  void adminListFiltersByRestaurantNameAndReportsTotal() throws Exception {
+    Actor admin = actor(true);
+    UUID first = restaurant(), second = restaurant();
+    String mark = "50%_" + UUID.randomUUID().toString().substring(0, 8);
+    jdbc.update("UPDATE app.restaurant SET name=? WHERE id=?", "가상 필터 " + mark + " 김치집", first);
+    jdbc.update(
+        "UPDATE app.restaurant SET name=? WHERE id=?",
+        "가상 필터 " + mark.replace("%_", "xx") + " 김치집",
+        second);
+    UUID scope = approve(admin.id(), first, null, "DOMESTIC");
+    approve(admin.id(), second, null, "DOMESTIC");
+    String encoded =
+        java.net.URLEncoder.encode(" " + mark + " ", java.nio.charset.StandardCharsets.UTF_8);
+    var filtered =
+        json.readTree(
+            request("GET", "/api/v1/admin/origins?restaurantName=" + encoded, admin, null).body());
+    assertThat(filtered.path("items").size()).isEqualTo(1);
+    assertThat(filtered.path("totalCount").asLong()).isEqualTo(1);
+    assertThat(filtered.path("items").get(0).path("scopeId").asString())
+        .isEqualTo(scope.toString());
+    assertThat(
+            json.readTree(
+                    request(
+                            "GET",
+                            "/api/v1/admin/origins?status=DISPUTED&restaurantName=" + encoded,
+                            admin,
+                            null)
+                        .body())
+                .path("totalCount")
+                .asLong())
+        .isZero();
+    var all = json.readTree(request("GET", "/api/v1/admin/origins?limit=1", admin, null).body());
+    assertThat(all.path("items").size()).isEqualTo(1);
+    assertThat(all.path("totalCount").asLong())
+        .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM app.origin_publication", Long.class));
+    assertThat(
+            request("GET", "/api/v1/admin/origins?restaurantName=" + "a".repeat(201), admin, null)
+                .statusCode())
+        .isEqualTo(400);
+  }
+
   private UUID restaurant() {
     UUID id = UUID.randomUUID();
     jdbc.update(
@@ -105,7 +146,7 @@ class OriginCorrectionIntegrationTest extends ApplicationIntegrationSupport {
             List.of(
                 new OriginValue.Component(
                     kind, classification.equals("DOMESTIC") ? "KR" : "CN", null)));
-    var now = Instant.now();
+    var now = databaseNow();
     return origins.approve(
         new OriginPublicationRequest(
             restaurant,
@@ -135,7 +176,7 @@ class OriginCorrectionIntegrationTest extends ApplicationIntegrationSupport {
         members.loginWithVerifiedKakaoSubject("test-origin-correction-" + UUID.randomUUID());
     if (admin) members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자", "test-fixture");
     return new Actor(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private HttpResponse<String> correct(Actor actor, UUID scope, long version, List<UUID> records)

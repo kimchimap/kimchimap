@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.*;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -392,6 +391,53 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
         true);
   }
 
+  @Test
+  void adminOverviewAndListTotalsFollowPendingInformationReports() throws Exception {
+    var owner = actor(false);
+    var admin = actor(true);
+    long before =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+            .path("informationReports")
+            .path("count")
+            .asLong();
+    String id = create(owner, shop(owner).id());
+    var overview =
+        json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body());
+    assertThat(overview.path("informationReports").path("count").asLong()).isEqualTo(before + 1);
+    assertThat(overview.path("informationReports").path("oldestCreatedAt").asString()).isNotEmpty();
+    var pending =
+        json.readTree(
+            request(
+                    "GET",
+                    "/api/v1/admin/information-reports?state=PENDING&limit=1",
+                    admin,
+                    null,
+                    null)
+                .body());
+    assertThat(pending.path("items").size()).isEqualTo(1);
+    assertThat(pending.path("totalCount").asLong()).isEqualTo(before + 1);
+    assertThat(
+            json.readTree(request("GET", "/api/v1/information-reports", owner, null, null).body())
+                .path("totalCount")
+                .asLong())
+        .isEqualTo(1);
+    assertThat(
+            request(
+                    "POST",
+                    "/api/v1/admin/information-reports/" + id + "/resolution",
+                    admin,
+                    resolution(),
+                    null)
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(
+            json.readTree(request("GET", "/api/v1/admin/overview", admin, null, null).body())
+                .path("informationReports")
+                .path("count")
+                .asLong())
+        .isEqualTo(before);
+  }
+
   private Map<String, Object> correction(Shop shop) {
     UUID record =
         jdbc.queryForObject(
@@ -436,7 +482,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
     var member = members.loginWithVerifiedKakaoSubject("test-feedback-" + UUID.randomUUID());
     if (admin) members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 신고 검수자", "test-fixture");
     return new Actor(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private Shop shop(Actor owner) {
@@ -445,7 +491,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
         "INSERT INTO app.restaurant(id,name,address,business_status,coordinate_status,published) VALUES (?,?,'테스트 주소','UNKNOWN','MISSING',true)",
         id,
         "가상 테스트 신고 가게 " + id);
-    var now = Instant.now();
+    var now = databaseNow();
     UUID scope =
         origins.approve(
             new OriginPublicationRequest(

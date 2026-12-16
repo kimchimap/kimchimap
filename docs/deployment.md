@@ -67,6 +67,7 @@ gh variable set DEPLOY_ARCH --repo kimchimap/kimchimap --body arm64
 | `MIGRATOR_PASSWORD` | Flyway가 쓰는 `kimchimap_migrator` 계정 비밀번호 |
 | `APP_PASSWORD` | 앱이 쓰는 `kimchimap_app` 계정 비밀번호(DML만 가능) |
 | `SEARCH_CURSOR_SECRET` | 검색 페이지 cursor 서명 비밀 |
+| `OTP_ENCRYPTION_KEY` | DB에 넣는 관리자 OTP 비밀의 암호화 키. 잃어버리면 관리자마다 OTP 연결을 지우고 다시 연결해야 한다 |
 | `JWT_KEY_ID`, `jwt-private.jwk` | 서비스 JWT 서명용 RSA 3072 개인 키와 식별자 |
 
 secrets가 하나라도 없으면 workflow가 초반의 `필요한 secrets 확인` 단계에서 빠진 이름만 출력하고 실패한다.
@@ -117,6 +118,25 @@ SSH 접속은 서버 설정에 맞춰 세 가지로 동작한다. `PROD_SSH_KEY`
 - 수동: 서버에서 `bash ~/kimchimap/deploy.sh rollback api`(또는 `web`, `db`). 현재와 직전 태그를 맞바꾼다. `bash ~/kimchimap/deploy.sh status`는 서비스별 현재·직전 태그를 보여 준다.
 - 한계: Flyway 마이그레이션은 앞으로만 진행한다. 새 버전이 DB 구조를 바꾼 뒤에는 이전 api 이미지가 동작하지 않을 수 있다. 구조를 바꾸는 변경은 이전 버전과 함께 동작하도록 나눠서 배포한다.
 - 처음 배포가 실패하면 되돌릴 태그가 없다. 서버에서 `docker compose -p kimchimap --env-file ~/kimchimap/runtime.env -f ~/kimchimap/compose.yaml logs api`로 원인을 본다. 저장소가 공개이므로 컨테이너 로그는 Actions 로그로 내보내지 않는다.
+- 상태 확인이 실패하면 스크립트가 어느 검사가 실패했는지와 web 컨테이너의 네트워크·포트 연결을 로그에 남긴다. 포트 충돌처럼 시작 단계에서 실패한 컨테이너는 네트워크 설정이 덜 된 채 남을 수 있어, 다음 배포가 시작 전에 그런 컨테이너를 지우고 새로 만든다(2026-12-16 운영 서버에서 80번 포트 충돌 뒤 확인). 호스트에 80·443을 쓰는 다른 웹 서버가 있으면 web 컨테이너가 뜨지 못한다.
+
+## 관리자 계정
+
+관리자는 가입 화면이 없다. 서버에 접속해 아래 명령으로 DB에 직접 넣는다. 비밀번호는 명령에 적지 않고 물어볼 때 입력한다.
+
+```sh
+bash ~/kimchimap/deploy.sh admin create <아이디>
+```
+
+아이디는 영문 소문자, 숫자, `.`, `_`, `-`로 4~40자, 비밀번호는 12자 이상이다. 만든 뒤 `https://도메인/admin/login`에서 로그인하면 첫 로그인에서 Google OTP 연결 화면이 나온다. 연결한 다음부터는 비밀번호와 인증번호를 모두 확인한다. 같은 계정으로 좋아요, 제보, 오류 신고도 쓸 수 있다.
+
+| 명령 | 쓰는 때 |
+| --- | --- |
+| `admin password <아이디>` | 비밀번호를 바꿀 때. 로그인돼 있던 기기는 모두 로그아웃된다 |
+| `admin reset-otp <아이디>` | 휴대전화를 잃어버리거나 바꿨을 때. 다음 로그인에서 OTP를 다시 연결한다 |
+| `admin suspend <아이디>`, `admin activate <아이디>` | 계정을 정지하거나 다시 쓸 때 |
+
+만든 직후 첫 로그인을 바로 끝낸다. OTP를 연결하기 전에는 비밀번호를 아는 사람이 먼저 연결할 수 있다.
 
 ## 이미지와 로그 보존
 
@@ -152,6 +172,5 @@ SSH 접속은 서버 설정에 맞춰 세 가지로 동작한다. `PROD_SSH_KEY`
 
 - DB와 사진의 백업, 복구 연습. 볼륨은 서버 한 대에만 있다.
 - 실제 카카오 지도에서 CSP 위반이 없는지 확인. 첫 배포 뒤 브라우저 콘솔을 본다.
-- 운영 관리자 지정. 로컬의 `memberAdmin` 명령에 해당하는 운영 절차를 정해야 한다.
 - 무중단 교체. 컨테이너를 바꾸는 몇 초 동안 요청이 실패할 수 있다.
 - AMD64 서버와 SELinux가 켜진 Oracle Linux에서의 동작. 로컬 ARM64 Docker에서만 기동해 봤다. SELinux가 파일 마운트를 막으면 `secrets` 폴더의 레이블을 조정해야 한다.

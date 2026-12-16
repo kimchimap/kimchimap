@@ -7,13 +7,15 @@
 | 공개 검색·상세 | POST /restaurants/search, GET /restaurants/{id}, GET /restaurants/{id}/likes |
 | 카탈로그 | GET /catalogs/ingredients, /catalogs/countries |
 | 인증 | GET /auth/login/kakao, /auth/callback/kakao, /auth/csrf; POST /auth/refresh, /auth/logout, /auth/logout-all |
+| 관리자 로그인 | POST /auth/admin/password, /auth/admin/code |
 | 회원 | GET/DELETE /members/me |
 | 좋아요 | GET /likes, GET/PUT/DELETE /likes/{restaurantId} |
 | 사진 | POST /media, GET /media/{id}, GET /media/{id}/public |
 | 제보 | POST/GET /reports, GET/PATCH /reports/{id}, POST /reports/{id}/withdraw |
 | 제보 검수 | GET /admin/reports 및 상세, POST /admin/reports/{id}/reviews |
 | 오류 신고 | POST/GET /information-reports 및 GET 상세, 관리자 목록·상세와 POST /admin/information-reports/{id}/resolution |
-| 업소 정정 | GET /admin/restaurants/{id}, POST /admin/restaurants/{id}/corrections |
+| 관리 요약 | GET /admin/overview |
+| 가게 찾기·정정 | GET /admin/restaurants?name=, GET /admin/restaurants/{id}, POST /admin/restaurants/{id}/corrections |
 | 원산지·지정·매칭 | /admin/origins, /admin/origin-corrections, /admin/designations, /admin/matches |
 | 수집 | /admin/ingestion/sources, /jobs 및 상세·events·quarantines, POST /sources/{id}/runs |
 
@@ -31,6 +33,8 @@
 
 카카오 callback은 `/api/v1/auth/callback/kakao`, 로컬 Redirect URI는 `http://localhost:5173/api/v1/auth/callback/kakao`다. 인가 코드·state·PKCE·OIDC를 서버에서 처리하고 Refresh 쿠키를 설정한 뒤 토큰 없는 `/auth/complete`로 이동한다. 키가 없으면 시작을 503으로 거부한다.
 
+관리자 로그인은 두 요청이다. `password`는 아이디와 비밀번호를 확인하고 5분짜리 `challenge`를 주며, OTP를 연결한 적이 없을 때만 `otpSecret`과 `otpUri`를 함께 준다. `code`는 `challenge`와 인증번호 6자리를 받아 Refresh 쿠키를 설정하고 204를 준다. 실패는 401 `ADMIN_LOGIN_INVALID`(없는 아이디·틀린 비밀번호·정지 구분 없음), `ADMIN_CODE_INVALID`, `ADMIN_LOGIN_EXPIRED`, 429 `ADMIN_LOGIN_LIMITED`다. 관리자의 `DELETE /members/me`는 409 `ADMIN_WITHDRAWAL_UNAVAILABLE`이다.
+
 갱신·로그아웃은 동일 Origin과 CSRF 토큰/쿠키가 필요하다. 전체 로그아웃은 서비스 Bearer도 필요하다. 보호 API는 JWT와 활성 Redis 세션·현재 계정 상태를 검사한다. 회원 탈퇴는 전체 세션 폐기와 공급자 식별자 연결 제거를 수행하며 동일 카카오 재가입은 별도 회원이다.
 
 오류는 application/problem+json의 한국어 안내·안정적인 code·traceId·필드 오류를 제공한다. 400 입력, 401 인증, 403 인가/CSRF, 404 비공개/미존재, 409 버전, 413 크기, 415 형식, 422 처리 불가, 429 제한, 503 의존 장애를 구분한다. 내부 SQL·Entity·스택·토큰은 노출하지 않는다. 인증·개인 자료는 no-store다.
@@ -39,12 +43,20 @@
 
 제보 생성은 UUID Idempotency-Key와 기존 restaurantId 또는 newRestaurant 중 하나를 요구한다. 신규 정보는 이름·주소·선택 좌표·선택 업소 전화번호이며 승인 전에는 업소를 생성하지 않는다. 표시판 사진·공개 동의·관찰일·같은 품목의 원산지 주장을 받는다. UI는 현재 김치 두 재료만 선택하고 내부 모델의 확장 가능한 카탈로그는 유지한다.
 
+제보 상세 응답(`ReportView`, 본인·관리자 공통)은 `restaurantName`·`restaurantAddress`를 함께 준다. 이미 있는 가게 제보와 승인된 제보는 등록된 가게의 현재 이름·주소이고, 아직 가게가 만들어지지 않은 신규 위치 제보는 제출본에 적힌 이름·주소다. 두 필드는 선택 값이며 좌표·전화번호는 기존처럼 제출본에서 읽는다.
+
 검수는 expectedVersion·사유·결정이 필수다. 승인은 kimchiReviewed=true, 새 업소는 locationReviewed=true가 필요하다. 배추/고춧가루 중 하나의 국내산 근거가 있어야 공개한다. 동일 이름·주소의 기존 업소는 자동 병합하지 않고 검토 충돌을 반환한다. 생성·원산지 공개·검수 이력·사진 공개 전환은 같은 트랜잭션이다. 승인 후 restaurantId로 공개 업소를 연결한다.
 
 사진은 실제 내용·형식·픽셀·크기를 검증하고 재인코딩한다. 원본과 미승인 정제본은 소유자/관리자만 접근한다. 보존 기간이 지나 삭제된 사진은 소유자·관리자에게 410 MEDIA_RETENTION_EXPIRED, 그 밖에는 404다. 공개 주소는 개인정보 검토 후 공개된 정제본만 반환한다. 첨부 ID의 소유권은 서버가 검사한다.
 
-오류 신고는 UUID Idempotency-Key·업소·유형·설명·최대 3개 사진을 받는다. 본인 조회와 관리자 조회를 분리한다. resolution은 expectedVersion·RESOLVED/DISMISSED·사유이며 선택적 correction(원산지 철회)·restaurantCorrection(업소 정정)을 신고 대상에만 같은 트랜잭션으로 반영한다. 접수만으로 공개 정보는 바뀌지 않는다.
+오류 신고는 UUID Idempotency-Key·업소·유형·설명·최대 3개 사진을 받는다. 접수의 409는 같은 요청 키에 다른 본문을 보낼 때(`IDEMPOTENCY_CONFLICT`)뿐이며 화면은 본문이 바뀌면 새 키를 쓴다. 본인 조회와 관리자 조회를 분리한다. resolution은 expectedVersion·RESOLVED/DISMISSED·사유이며 선택적 correction(원산지 철회)·restaurantCorrection(업소 정정)을 신고 대상에만 같은 트랜잭션으로 반영한다. 접수만으로 공개 정보는 바뀌지 않는다.
 
 업소 정정은 전체 스냅샷·expectedVersion·사유를 받으며 이름/주소/좌표 변경은 동일 업소 확인, 전화 변경은 공개 가능한 업소 연락처 확인을 요구한다. 변경한 필드만 수집 덮어쓰기로부터 보호하고 이전/새 값·행위자·시각을 불변 기록한다. 관리자 조회는 공개 제외 업소도 최근 100건의 이력과 반환한다.
+
+관리 요약(`GET /admin/overview`)은 검토 대기 제보와 오류 신고의 건수·가장 오래된 접수 시각, 확정하지 않은 매칭 건수, 가장 최근 수집 작업 하나를 준다. 기다리는 것이 없으면 시각이, 작업이 없으면 작업이 비어 있다.
+
+관리자 가게 찾기(`GET /admin/restaurants?name=`)는 이름에 글자가 든 가게를 이름순으로 최대 20곳 주고 더 있으면 `truncated`가 참이다. 앞뒤 공백을 뺀 두 글자 이상 200자까지 받으며 어기면 400 `INVALID_RESTAURANT_SEARCH`다. `%`와 `_`는 글자로 찾는다. 폐업했거나 공개에서 빠진 가게도 나오므로 관리자만 쓸 수 있다.
+
+제보와 오류 신고 목록은 조건에 맞는 전체 건수 `totalCount`를 함께 준다. 본인 목록에서는 본인 것만 센다. 제보 목록의 줄은 새 위치 제보인지 알리는 `newLocation`을 준다. 관리자 원산지 목록(`GET /admin/origins`)도 `totalCount`를 주고 `restaurantName`으로 가게 이름을 거른다(200자까지, 글자 그대로 찾음).
 
 원산지 정정은 같은 scope·식재료의 기존 기록만 철회하고 원문과 감사 이력을 보존한다. 지정·매칭·수집은 현재 소스 자격과 이용 조건을 검사한다. 수집 소스의 adapterAvailable은 실제 등록 어댑터 여부이며 현재 실사용 어댑터는 없다. 부적합 일반음식점 소스는 재실행·과거 관찰본 반영도 차단한다.

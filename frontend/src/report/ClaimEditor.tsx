@@ -1,23 +1,34 @@
-import { useId } from "react";
-import {
-  classifications,
-  type Claim,
-  type Country,
-  type Ingredient,
-} from "./api";
+import { IngredientIcon } from "../origin/IngredientIcon";
+import { SelectField, TextAreaField } from "../ui/Field";
+import { type Claim, type Country, type Ingredient } from "./api";
+import { classificationLabels } from "./labels";
+
+export type ClaimErrors = {
+  ingredient?: string;
+  country?: string;
+  mixed?: string;
+  expression?: string;
+};
 
 export function ClaimEditor({
+  id,
   value,
   ingredients,
   countries,
+  taken = [],
+  errors = {},
   onChange,
+  onRemove,
 }: {
+  id: string;
   value: Claim;
   ingredients: Ingredient[];
   countries: Country[];
+  taken?: string[];
+  errors?: ClaimErrors;
   onChange: (value: Claim) => void;
+  onRemove?: () => void;
 }) {
-  const id = useId();
   const selected = value.components.map(
     (part) => part.countryCode ?? "UNSPECIFIED",
   );
@@ -35,27 +46,40 @@ export function ClaimEditor({
     });
   }
   return (
-    <fieldset>
-      <legend>식재료 원산지</legend>
-      <label htmlFor={`${id}-ingredient`}>식재료</label>
-      <select
+    <fieldset className="claim-group">
+      <legend>
+        <IngredientIcon id={value.ingredientId} />
+        식재료 원산지
+      </legend>
+      {onRemove && (
+        <button type="button" className="text-button" onClick={onRemove}>
+          삭제
+        </button>
+      )}
+      <SelectField
         id={`${id}-ingredient`}
-        required
+        label="식재료"
+        aria-required="true"
         value={value.ingredientId}
+        error={errors.ingredient}
         onChange={(e) => onChange({ ...value, ingredientId: e.target.value })}
       >
         <option value="">선택해 주세요</option>
         {ingredients
           .filter((item) => item.id)
           .map((item) => (
-            <option key={item.id} value={item.id}>
+            <option
+              key={item.id}
+              value={item.id}
+              disabled={taken.includes(item.id!)}
+            >
               {item.name}
             </option>
           ))}
-      </select>
-      <label htmlFor={`${id}-kind`}>원산지 구분</label>
-      <select
+      </SelectField>
+      <SelectField
         id={`${id}-kind`}
+        label="원산지 구분"
         value={value.classification}
         onChange={(e) =>
           onChange({
@@ -70,43 +94,53 @@ export function ClaimEditor({
           })
         }
       >
-        {Object.entries(classifications).map(([code, name]) => (
+        {Object.entries(classificationLabels).map(([code, name]) => (
           <option key={code} value={code}>
             {name}
           </option>
         ))}
-      </select>
+      </SelectField>
       {value.classification === "IMPORTED_SPECIFIED" && (
-        <>
-          <label htmlFor={`${id}-country`}>표시된 국가</label>
-          <select
-            id={`${id}-country`}
-            required
-            value={selected[0] ?? ""}
-            onChange={(e) => setCountries([e.target.value])}
-          >
-            <option value="">선택해 주세요</option>
-            {countries
-              .filter((item) => item.code && item.code !== "KR")
-              .map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </>
+        <SelectField
+          id={`${id}-country`}
+          label="표시된 국가"
+          aria-required="true"
+          value={selected[0] ?? ""}
+          error={errors.country}
+          onChange={(e) => setCountries(e.target.value ? [e.target.value] : [])}
+        >
+          <option value="">선택해 주세요</option>
+          {countries
+            .filter((item) => item.code && item.code !== "KR")
+            .map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.name}
+              </option>
+            ))}
+        </SelectField>
       )}
       {value.classification === "MIXED" && (
-        <fieldset>
-          <legend>표시된 혼합 원산지 · 두 개 이상</legend>
+        <fieldset
+          className="choice-list"
+          aria-describedby={`${id}-mixed-help ${id}-mixed-note`}
+        >
+          <legend>표시된 혼합 원산지</legend>
+          <p
+            id={`${id}-mixed-help`}
+            className={errors.mixed ? "field-error" : "field-help"}
+          >
+            두 개 이상 골라 주세요.
+          </p>
           {[
             ...countries.filter((item) => item.code),
-            { code: "UNSPECIFIED", name: "수입산 · 국가 미표기" },
-          ].map((item) => (
+            { code: "UNSPECIFIED", name: "수입산, 국가 미표기" },
+          ].map((item, index) => (
             <label key={item.code}>
               <input
                 type="checkbox"
+                id={index === 0 ? `${id}-mixed` : undefined}
                 checked={selected.includes(item.code!)}
+                aria-invalid={errors.mixed ? true : undefined}
                 onChange={(e) =>
                   setCountries(
                     e.target.checked
@@ -118,18 +152,19 @@ export function ClaimEditor({
               {item.name}
             </label>
           ))}
-          <p>
+          <p className="field-help" id={`${id}-mixed-note`}>
             섞인 비율은 짐작해서 적지 마세요. 표시판에 비율이 있으면 아래 원문에
             그대로 적어 주세요.
           </p>
         </fieldset>
       )}
-      <label htmlFor={`${id}-expression`}>표시판 원문</label>
-      <textarea
+      <TextAreaField
         id={`${id}-expression`}
-        required
+        label="표시판 원문"
+        aria-required="true"
         maxLength={1000}
         value={value.originalExpression}
+        error={errors.expression}
         onChange={(e) =>
           onChange({ ...value, originalExpression: e.target.value })
         }

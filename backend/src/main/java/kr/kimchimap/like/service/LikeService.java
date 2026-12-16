@@ -19,14 +19,14 @@ public class LikeService {
   @Transactional
   public void add(UUID member, UUID restaurant) {
     if (!likes.published(restaurant))
-      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 업소를 찾을 수 없습니다.");
+      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 가게를 찾을 수 없습니다.");
     likes.add(member, restaurant);
   }
 
   @Transactional(readOnly = true)
   public long count(UUID restaurant) {
     if (!likes.published(restaurant))
-      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 업소를 찾을 수 없습니다.");
+      throw new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "공개된 가게를 찾을 수 없습니다.");
     return likes.count(restaurant);
   }
 
