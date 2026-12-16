@@ -5,7 +5,13 @@ import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { getLikeCount, getLikeStatus, setLike } from "./api";
 import { SkeletonWord } from "../ui/Skeleton";
 
-export function LikeToggle({ restaurantId }: { restaurantId: string }) {
+export function LikeToggle({
+  restaurantId,
+  onChanged,
+}: {
+  restaurantId: string;
+  onChanged?: (saved: boolean) => void;
+}) {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const client = useQueryClient();
   const count = useQuery({
@@ -45,7 +51,8 @@ export function LikeToggle({ restaurantId }: { restaurantId: string }) {
   });
   const mutation = useMutation({
     mutationFn: (saved: boolean) => setLike(restaurantId, saved),
-    onSuccess: async () => {
+    onSuccess: async (_, saved) => {
+      onChanged?.(saved);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["private", owner] }),
         client.invalidateQueries({ queryKey: ["like-count", restaurantId] }),

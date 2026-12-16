@@ -13,7 +13,6 @@ import { Link, Route, Routes, useLocation } from "react-router";
 import { AuthNavigation } from "./auth/AuthNavigation";
 import { AuthCompletePage, LoginPage } from "./auth/LoginPage";
 import { LikesPage } from "./like/LikesPage";
-import { PhotoUploadPage } from "./media/PhotoUploadPage";
 
 import {
   NewReportPage,
@@ -40,9 +39,6 @@ export function App() {
           <img src={brandLogo} alt="국산김치맵" width="121" height="34" />
         </Link>
         <span className="preview-label">개발 중</span>
-        <Link to="/likes" className="header-link">
-          좋아요
-        </Link>
         <AuthNavigation />
       </header>
       <Routes>
@@ -53,7 +49,6 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/auth/complete" element={<AuthCompletePage />} />
         <Route path="/likes" element={<LikesPage />} />
-        <Route path="/media/new" element={<PhotoUploadPage />} />
         <Route path="/admin/designations" element={<DesignationsPage />} />
         <Route path="/admin/matches" element={<MatchesPage />} />
         <Route

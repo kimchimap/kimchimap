@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Report } from "../src/report/api";
+import { openMemberMenu } from "../tests/member";
 
 async function login(page: Page, actor: "회원" | "관리자") {
   await page.goto("/login");
@@ -7,7 +8,16 @@ async function login(page: Page, actor: "회원" | "관리자") {
   await page
     .getByRole("link", { name: `테스트 ${actor}`, exact: true })
     .click();
-  await expect(page.getByRole("link", { name: "계정 관리" })).toBeVisible();
+  const nav = await openMemberMenu(page);
+  await expect(nav.getByRole("link", { name: "계정 관리" })).toBeVisible();
+}
+
+async function logout(page: Page) {
+  const nav = await openMemberMenu(page);
+  await nav.getByRole("button", { name: "로그아웃", exact: true }).click();
+  await expect(
+    nav.getByRole("link", { name: "로그인", exact: true }),
+  ).toBeVisible();
 }
 
 test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오류 신고를 연결한다", async ({
@@ -46,13 +56,12 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
     context.fillText("TEST / 합성 원산지 자료", 10, 50);
     return canvas.toDataURL("image/png").split(",")[1]!;
   });
-  await page.getByLabel("사진 선택").setInputFiles({
+  await page.getByLabel("사진 고르기").setInputFiles({
     name: "test-proof.png",
     mimeType: "image/png",
     buffer: Buffer.from(image, "base64"),
   });
-  await page.getByRole("button", { name: "사진 첨부", exact: true }).click();
-  await expect(page.getByText("첨부 사진 1", { exact: false })).toBeVisible();
+  await expect(page.getByRole("img", { name: "1번째 사진" })).toBeVisible();
   await page.getByRole("checkbox", { name: /공개하는 데 동의/ }).check();
   const submitted = page.waitForResponse(
     (response) =>
@@ -71,12 +80,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await expect(page).toHaveURL(new RegExp(`/reports/${report.id}$`));
   await page.goto(`/admin/reports/${report.id}`);
   await expect(page.getByRole("alert")).toContainText("관리자만");
-  await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await expect(
-    page
-      .getByRole("navigation", { name: "회원 메뉴" })
-      .getByRole("link", { name: "로그인", exact: true }),
-  ).toBeVisible();
+  await logout(page);
   await login(page, "관리자");
   await page.goto(`/admin/reports/${report.id}`);
   await page.getByLabel("검수 결과").selectOption("APPROVED");
@@ -92,12 +96,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
     .getByRole("link", { name: "등록된 가게 보기" })
     .getAttribute("href");
   expect(detail).toMatch(/^\/restaurants\/[0-9a-f-]+$/);
-  await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await expect(
-    page
-      .getByRole("navigation", { name: "회원 메뉴" })
-      .getByRole("link", { name: "로그인", exact: true }),
-  ).toBeVisible();
+  await logout(page);
   await login(page, "회원");
   await page.goto("/");
   for (const filter of ["국산 배추", "국산 고춧가루", "둘 다 국산"]) {
@@ -125,7 +124,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await page
     .getByLabel("어떤 정보가 다른가요?")
     .fill("테스트 업소 전화번호 확인 요청");
-  await page.getByLabel("신고 유형").selectOption("CONTACT");
+  await page.getByRole("radio", { name: "전화번호가 달라요" }).check();
   await page.getByRole("button", { name: "신고 접수", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "신고 상세", exact: true }),

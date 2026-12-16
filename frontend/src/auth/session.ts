@@ -185,6 +185,13 @@ export function restoreSession(): Promise<void> {
   return restoreFlight;
 }
 
+// 서버에 닿지 못해 확인하지 못한 로그인 상태를 이용자가 다시 확인할 때 쓴다.
+export function retrySession(): Promise<void> {
+  if (state.status === "unavailable")
+    state = { status: "unknown", member: null };
+  return restoreSession();
+}
+
 export async function logout(all = false): Promise<void> {
   if (all) return endAccountSession("logout-all");
   clear("anonymous", true);
