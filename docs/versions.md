@@ -32,3 +32,22 @@ PostGIS 자체는 ARM64를 지원하지만 선택한 공식 Docker 태그의 man
 인증 추가 확인(2026-09-07): Spring Boot 4.1.1 BOM이 선택한 Spring Security OAuth2 JOSE/Resource Server 7.1.1, Nimbus JOSE JWT 10.9.1을 사용한다. Gradle 실제 의존성 트리를 확인했으며 직접 버전을 덮어쓰지 않았다. 근거: [Spring Security JWT 공식 문서](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html). PKCE S256·issuer·JWKS·client_secret_post는 [카카오 OIDC 공식 명세](https://developers.kakao.com/docs/ko/kakaologin/rest-api)에서 확인했고 OAuth 연결은 다음 작업이다.
 
 카카오 지도 웹 SDK는 제공사가 운영하는 공식 dapi.kakao.com/v2/maps/sdk.js 로더를 사용한다. 자체 패키지 버전을 추측해 고정하지 않는다. 2026-09-08 공식 가이드·문서와 실제 SDK/타일 로딩을 확인했고 서비스의 잠금 파일과 별도로 외부 제공사의 변경 가능성을 관리한다. 내부 SDK 경계 테스트와 별도 실연동 검증이 필요하다. 이 지도 작업에서 Java·프론트 패키지 버전은 변경하지 않았다.
+
+## 운영 이미지와 배포 도구
+
+2026-12-16 Docker Hub의 공식 이미지 목록과 GitHub API에서 확인했다. 모두 버전 태그와 멀티 아키텍처 index digest로 고정했고 `linux/arm64`와 `linux/amd64`를 포함한다. 로컬 ARM64에서 세 이미지를 실제로 빌드하고 기동했다. AMD64 빌드는 실행하지 않았다.
+
+| 구성 | 고정 버전 | 고정 값·근거 |
+| --- | --- | --- |
+| 백엔드 빌드 | eclipse-temurin 25.0.5.1_2-jdk-noble | `sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f`, [공식 이미지](https://hub.docker.com/_/eclipse-temurin) |
+| 백엔드 실행 | eclipse-temurin 25.0.5.1_2-jre-noble | `sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd` |
+| 프론트 빌드 | node 24.20.0-trixie-slim, pnpm 12.3.4 | `sha256:50c3b2f6988dfc307b86e5301d69611af31f4789bdf232863b07d3b02fe55ae0`, [공식 이미지](https://hub.docker.com/_/node). 하네스와 같은 Node·pnpm |
+| 웹 서버 | caddy 2.11.9-alpine | `sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0`, [공식 이미지](https://hub.docker.com/_/caddy). 빌드 중 `caddy validate` 실행 |
+| 운영 DB | postgres 18.7-trixie + PostGIS 3.6.4 | `sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`, [공식 이미지](https://hub.docker.com/_/postgres). PostGIS 패키지 `3.6.4+dfsg-2.pgdg13+1` |
+| 운영 Redis | redis 8.10.1-alpine | 로컬과 같은 `sha256:becdda6c7f4b3fb42e42fd7f120bbf5c54c4caaaf16f26da24e4563d2c1f0576` |
+| GitHub Actions | actions/checkout v7.0.1 | 커밋 `3d3c42e5aac5ba805825da76410c181273ba90b1`, GitHub API로 태그와 커밋을 확인 |
+| workflow 검사 도구 | rhysd/actionlint 1.7.7 | 로컬 Docker에서 1회 실행, 저장소에 넣지 않음 |
+
+로컬 기준과 다른 점은 다음과 같다. 운영 JRE는 로컬 도구의 25.0.4.1+1보다 패치가 높은 25.0.5.1+2다. 같은 25 LTS이며 이미지 빌드 안에서 단위 테스트가 이 버전으로 통과했다. 운영 PostgreSQL은 로컬 18.6보다 패치가 높은 18.7이다. PostGIS는 로컬과 같은 3.6.4를 쓴다. PGDG의 현재 저장소에는 3.7.0만 있어 [PGDG 보관 저장소](https://apt-archive.postgresql.org/)의 `trixie-pgdg-archive`에서 3.6.4를 버전 고정으로 설치한다. 3.7로 올리는 것은 로컬 이미지와 함께 따로 결정한다. 통합 테스트는 운영 DB 이미지로 실행하지 않았다.
+
+러너는 `ubuntu-24.04`(AMD64)와 `ubuntu-24.04-arm`(ARM64)을 이름으로 고정했다. 러너에 들어 있는 `docker`, `gh`, `jq`, `curl`, `ssh`의 버전은 GitHub가 관리하며 고정하지 않는다. `sshpass`가 없으면 Ubuntu 저장소에서 설치한다.

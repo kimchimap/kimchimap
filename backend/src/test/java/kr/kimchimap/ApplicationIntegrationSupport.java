@@ -1,11 +1,14 @@
 package kr.kimchimap;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +85,27 @@ public abstract class ApplicationIntegrationSupport {
   @Autowired protected StringRedisTemplate redis;
   protected final HttpClient client =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+  /** 테스트 사진 저장소가 OS 임시 폴더에 쌓이지 않도록 JVM 종료 때 함께 지운다. */
+  protected static Path temporaryMediaRoot(String prefix) {
+    try {
+      Path root = Files.createTempDirectory(prefix);
+      Runtime.getRuntime()
+          .addShutdownHook(
+              new Thread(
+                  () -> {
+                    try (var paths = Files.walk(root)) {
+                      for (Path path : paths.sorted(Comparator.reverseOrder()).toList())
+                        Files.deleteIfExists(path);
+                    } catch (IOException exception) {
+                      System.err.println("테스트 임시 사진 정리가 완료되지 않았습니다.");
+                    }
+                  }));
+      return root;
+    } catch (IOException exception) {
+      throw new IllegalStateException(exception);
+    }
+  }
 
   protected String base() {
     return "http://127.0.0.1:" + port;

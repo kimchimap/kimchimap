@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import kr.kimchimap.global.web.ApiException;
 import kr.kimchimap.media.dto.MediaItem;
@@ -70,6 +71,8 @@ public class MediaService {
     Stored row = media.find(id).orElseThrow(MediaService::missing);
     if (row.state().equals("DELETING") || !admin && !row.ownerId().equals(requester))
       throw missing();
+    if (Set.of("PURGING", "PURGED").contains(row.state()))
+      throw new ApiException(HttpStatus.GONE, "MEDIA_RETENTION_EXPIRED", "보관 기간이 지나 삭제된 사진입니다.");
     try {
       return new Download(storage.read(row.storageKey(), original), row.contentType());
     } catch (IOException exception) {
@@ -80,7 +83,8 @@ public class MediaService {
   @Transactional
   public void attach(UUID owner, List<UUID> ids) {
     var rows = media.lockOwned(owner, ids);
-    if (rows.size() != ids.size() || rows.stream().anyMatch(row -> row.state().equals("DELETING")))
+    if (rows.size() != ids.size()
+        || rows.stream().anyMatch(row -> !Set.of("TEMPORARY", "ATTACHED").contains(row.state())))
       throw missing();
     rows.forEach(row -> media.attach(row.id()));
   }

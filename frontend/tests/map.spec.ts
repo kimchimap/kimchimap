@@ -32,6 +32,10 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
             latitude: 37.56,
             longitude: 126.97,
             distanceMeters: 100,
+            markerIngredientIds: [
+              "00000000-0000-4000-8000-000000000001",
+              "00000000-0000-4000-8000-000000000002",
+            ],
             matchedScopes: [
               {
                 id: "scope",

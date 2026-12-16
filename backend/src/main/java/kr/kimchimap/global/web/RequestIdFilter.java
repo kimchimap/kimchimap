@@ -21,7 +21,12 @@ public class RequestIdFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String traceId = UUID.randomUUID().toString();
     response.setHeader("X-Request-Id", traceId);
-    try (MDC.MDCCloseable ignored = MDC.putCloseable("traceId", traceId)) {
+    // 오류 알림에는 메서드와 경로만 남긴다. 쿼리스트링·헤더·본문은 담지 않는다.
+    String path = request.getRequestURI() == null ? "" : request.getRequestURI();
+    try (MDC.MDCCloseable ignored = MDC.putCloseable("traceId", traceId);
+        MDC.MDCCloseable method = MDC.putCloseable("requestMethod", request.getMethod());
+        MDC.MDCCloseable location =
+            MDC.putCloseable("requestPath", path.length() > 200 ? path.substring(0, 200) : path)) {
       chain.doFilter(request, response);
     }
   }

@@ -302,6 +302,35 @@
 .map-zoom button:nth-child(3) {
   border-radius: 0 0 16px 16px;
 }
+/* 카카오 로고와 모바일 시트에 가려지지 않게 아래를 띄운다. */
+.map-legend {
+  position: absolute;
+  z-index: 2;
+  bottom: 32px;
+  left: 16px;
+  display: flex;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 14px 6px 10px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+  list-style: none;
+  white-space: nowrap;
+}
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-legend img {
+  width: 20px;
+  height: 24px;
+}
 
 @keyframes notice-in {
   from {
@@ -474,6 +503,7 @@
     transition: height 0s var(--motion-sheet);
   }
   .sheet-expanded .map-fallback p,
+  .sheet-expanded .map-legend,
   .sheet-expanded .map-zoom {
     display: none;
   }
@@ -483,6 +513,13 @@
   .map-zoom {
     top: 12px;
     right: 12px;
+  }
+  .map-legend {
+    left: 12px;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 4px 12px 4px 8px;
+    font-size: 12px;
   }
   .results-sheet {
     grid-area: map;

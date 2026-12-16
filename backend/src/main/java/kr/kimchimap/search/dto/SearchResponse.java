@@ -19,6 +19,7 @@ public record SearchResponse(
       double longitude,
       String businessStatus,
       double distanceMeters,
+      List<UUID> markerIngredientIds,
       List<MatchedScope> matchedScopes) {}
 
   public record MatchedScope(int groupIndex, UUID id, String name, String usage) {}

@@ -72,7 +72,7 @@ API_PROXY_TARGET=http://127.0.0.1:18080 ./scripts/harness dev-frontend
 
 미등록 가게는 지도 위치 선택→제보하기에서 등록한다. 승인 전 공개하지 않는다. `/likes`는 내 좋아요, `/information-reports`는 내 신고, `/account`는 전체 로그아웃·탈퇴다. 관리자 화면은 서버의 ADMIN 역할이 필요하다. 지정·매칭도 이용 조건과 소스 자격을 통과해야 하며 현재 허가 없는 자료는 등록하지 않는다.
 
-사진은 기본적으로 백엔드 실행 디렉터리 `.local/media`에 저장한다. `MEDIA_ROOT`를 웹 루트 밖 절대 경로로 지정하면 worktree 간 같은 저장소를 사용할 수 있다. 기존 파일을 자동 삭제하지 않는다. JPEG/PNG만 지원하며 원본·미승인 정제본은 권한 검증한다. 단독 업로드는 제보 접수가 아니고 24시간 후 미연결 정리 대상이다.
+사진은 기본적으로 백엔드 실행 디렉터리 `.local/media`에 저장한다. `MEDIA_ROOT`를 웹 루트 밖 절대 경로로 지정하면 worktree 간 같은 저장소를 사용할 수 있다. 기존 파일을 자동 삭제하지 않는다. JPEG/PNG만 지원하며 원본·미승인 정제본은 권한 검증한다. 단독 업로드는 제보 접수가 아니고 24시간 후 미연결 정리 대상이다. 정리 주기·묶음 크기·보존 기간은 `app.media.cleanup-delay`와 `app.media.cleanup.*` 설정이며 기본값과 근거는 [보존 결정](decisions/0019-unused-resource-retention.md)에 있다.
 
 관리자 지정은 실제 로그인 뒤 회원 UUID·대상·사유를 검토하고 서버 실행자가 계획을 확인한다.
 
@@ -91,3 +91,6 @@ API_PROXY_TARGET=http://127.0.0.1:18080 ./scripts/harness dev-frontend
 ## 카카오 로그인 KOE205 해결
 
 `openid`를 요청하는 현재 구성에서는 카카오 개발자 콘솔의 OpenID Connect가 ON이어야 한다. 카카오 로그인 사용 설정과 별도 항목이므로 둘 다 확인한다. OFF일 때는 KOE205가 발생할 수 있다. 앱 관리자의 승인을 받아 활성화한 뒤 서비스 로그인 화면에서 새 요청으로 재시도한다. 오류를 피하려고 ID 토큰·nonce 검증을 제거하지 않는다. [공식 오류 문서](https://developers.kakao.com/docs/en/kakaologin/trouble-shooting)를 참고한다.
+
+## 알림과 운영 구성
+로컬과 테스트에서는 `DISCORD_OPS_WEBHOOK_URL`, `DISCORD_ERROR_WEBHOOK_URL`이 비어 있어 Discord 알림이 꺼져 있다. 실제 채널 주소를 로컬 설정 파일이나 저장소에 넣지 않는다. `infra/prod`는 운영 서버용 구성이며 로컬 개발에는 쓰지 않는다. 로컬 DB는 기존 `infra/compose.yaml`의 이미지를 그대로 쓴다. 운영 구성과 배포 절차는 [운영 배포와 알림](deployment.md)을 따른다.

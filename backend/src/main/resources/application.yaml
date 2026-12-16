@@ -48,7 +48,11 @@ springdoc:
   api-docs:
     enabled: false
 app:
+  version: ${APP_VERSION:local}
   public-origin: ${PUBLIC_ORIGIN:http://localhost:5173}
+  notification:
+    operations-webhook-url: ${DISCORD_OPS_WEBHOOK_URL:}
+    error-webhook-url: ${DISCORD_ERROR_WEBHOOK_URL:}
   auth:
     jwt-issuer: ${JWT_ISSUER:urn:kimchimap:auth}
     jwt-audience: ${JWT_AUDIENCE:kimchimap-api}
@@ -56,6 +60,13 @@ app:
     session-lifetime: ${SESSION_MAX_LIFETIME:14d}
   media:
     root: ${MEDIA_ROOT:.local/media}
+    cleanup-delay: PT1H
+    cleanup:
+      batch-size: 100
+      temporary-retention: PT24H
+      orphan-retention: P7D
+      closed-evidence-retention: P30D
+      withdrawn-member-retention: P30D
   search:
     cursor-secret: ${SEARCH_CURSOR_SECRET:}
   ingestion:

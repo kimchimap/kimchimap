@@ -7,7 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -31,12 +30,8 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
 
   @DynamicPropertySource
   static void imageStorage(DynamicPropertyRegistry properties) {
-    try {
-      String root = Files.createTempDirectory("kimchimap-report-test-").toString();
-      properties.add("app.media.root", () -> root);
-    } catch (Exception exception) {
-      throw new IllegalStateException(exception);
-    }
+    String root = temporaryMediaRoot("kimchimap-report-test-").toString();
+    properties.add("app.media.root", () -> root);
   }
 
   @Autowired MemberService members;

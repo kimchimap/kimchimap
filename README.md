@@ -100,13 +100,15 @@ Spring Boot MVC 서버 한 개
 
 메시지 브로커는 두지 않습니다. 예약 수집은 Spring scheduler가 제한된 별도 실행기에서 돌립니다.
 
+main에 반영되면 GitHub Actions가 바뀐 쪽만 Docker 이미지로 만들어 서버 한 대에 다시 배포하고 결과를 Discord로 알립니다. 자세한 내용은 [배포 문서](docs/deployment.md)에 있습니다.
+
 **저장소 구성**
 
 | 경로 | 내용 |
 | --- | --- |
 | `frontend/` | React 화면 |
 | `backend/` | Spring Boot 서버 |
-| `infra/` | 로컬 PostgreSQL, Redis |
+| `infra/` | 로컬 PostgreSQL, Redis, `infra/prod` 운영 구성 |
 | `tools/harness/`, `scripts/` | 검증과 Git 도구 |
 | `docs/` | 설계 문서와 결정 기록 |
 
