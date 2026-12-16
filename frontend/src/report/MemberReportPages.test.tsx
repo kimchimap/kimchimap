@@ -15,7 +15,11 @@ import {
   sendReport,
   type Report,
 } from "./api";
-import { NewReportPage, ReportDetailPage, ReportsPage } from "./ReportPages";
+import {
+  MemberReportDetailPage,
+  MemberReportsPage,
+  NewReportPage,
+} from "./MemberReportPages";
 import { ClaimEditor } from "./ClaimEditor";
 vi.mock("../auth/session", () => ({
   sessionSnapshot: vi.fn(),
@@ -74,11 +78,11 @@ function withClient(children: ReactNode) {
     </QueryClientProvider>
   );
 }
-function show(admin = false) {
+function show() {
   return render(
     withClient(
       <MemoryRouter>
-        <ReportsPage admin={admin} />
+        <MemberReportsPage />
       </MemoryRouter>,
     ),
   );
@@ -99,7 +103,7 @@ function showDetail(report: Report) {
   return render(
     withClient(
       <TestRouter initialEntries={["/reports/test-report"]}>
-        <ReportDetailPage />
+        <MemberReportDetailPage />
       </TestRouter>,
     ),
   );
@@ -145,12 +149,6 @@ describe("제보 접근과 원산지 입력", () => {
   it("비로그인 제보 목록을 요청하지 않는다", () => {
     show();
     expect(screen.getByRole("link", { name: "로그인" })).toBeInTheDocument();
-    expect(getReports).not.toHaveBeenCalled();
-  });
-  it("일반 회원에게 관리자 화면을 제공하지 않는다", () => {
-    vi.mocked(sessionSnapshot).mockReturnValue(member);
-    show(true);
-    expect(screen.getByRole("alert")).toHaveTextContent("관리자만");
     expect(getReports).not.toHaveBeenCalled();
   });
   it("제보가 하나도 없을 때와 고른 상태에만 없을 때를 다르게 안내한다", async () => {
@@ -643,7 +641,7 @@ describe("내 제보 상세", () => {
     render(
       withClient(
         <TestRouter initialEntries={["/reports/test-report"]}>
-          <ReportDetailPage />
+          <MemberReportDetailPage />
         </TestRouter>,
       ),
     );

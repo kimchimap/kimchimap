@@ -32,6 +32,14 @@ public class IngestionAdminRepository {
         .list();
   }
 
+  public String sourceName(UUID source) {
+    return jdbc.sql("SELECT name FROM app.data_source WHERE id=:id")
+        .param("id", source)
+        .query(String.class)
+        .optional()
+        .orElse(null);
+  }
+
   public void lockRequest(UUID actor, UUID key) {
     jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))")
         .param("key", "ingestion-actor:" + actor)

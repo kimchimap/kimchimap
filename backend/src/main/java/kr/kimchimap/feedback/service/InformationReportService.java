@@ -88,7 +88,13 @@ public class InformationReportService {
                             row.state(),
                             row.createdAt()))
                 .toList();
-    return new InformationReports.Page(items, more ? items.getLast().id() : null);
+    return new InformationReports.Page(
+        items, more ? items.getLast().id() : null, reports.count(owner, state));
+  }
+
+  @Transactional(readOnly = true)
+  public InformationReports.Queue pendingQueue() {
+    return reports.pendingQueue();
   }
 
   @Transactional

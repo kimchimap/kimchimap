@@ -1,6 +1,7 @@
 package kr.kimchimap.ingestion.service;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import kr.kimchimap.auth.service.TokenSecrets;
 import kr.kimchimap.global.web.ApiException;
@@ -56,6 +57,16 @@ public class IngestionAdminService {
   @Transactional(readOnly = true)
   public List<IngestionAdmin.Job> recent() {
     return jobs.recent().stream().map(IngestionAdmin.Job::from).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<IngestionAdmin.Latest> latest() {
+    return jobs.recent().stream()
+        .findFirst()
+        .map(
+            job ->
+                new IngestionAdmin.Latest(
+                    IngestionAdmin.Job.from(job), repository.sourceName(job.sourceId())));
   }
 
   @Transactional(readOnly = true)

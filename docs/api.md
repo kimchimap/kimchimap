@@ -13,7 +13,8 @@
 | 제보 | POST/GET /reports, GET/PATCH /reports/{id}, POST /reports/{id}/withdraw |
 | 제보 검수 | GET /admin/reports 및 상세, POST /admin/reports/{id}/reviews |
 | 오류 신고 | POST/GET /information-reports 및 GET 상세, 관리자 목록·상세와 POST /admin/information-reports/{id}/resolution |
-| 업소 정정 | GET /admin/restaurants/{id}, POST /admin/restaurants/{id}/corrections |
+| 관리 요약 | GET /admin/overview |
+| 가게 찾기·정정 | GET /admin/restaurants?name=, GET /admin/restaurants/{id}, POST /admin/restaurants/{id}/corrections |
 | 원산지·지정·매칭 | /admin/origins, /admin/origin-corrections, /admin/designations, /admin/matches |
 | 수집 | /admin/ingestion/sources, /jobs 및 상세·events·quarantines, POST /sources/{id}/runs |
 
@@ -48,5 +49,11 @@
 오류 신고는 UUID Idempotency-Key·업소·유형·설명·최대 3개 사진을 받는다. 접수의 409는 같은 요청 키에 다른 본문을 보낼 때(`IDEMPOTENCY_CONFLICT`)뿐이며 화면은 본문이 바뀌면 새 키를 쓴다. 본인 조회와 관리자 조회를 분리한다. resolution은 expectedVersion·RESOLVED/DISMISSED·사유이며 선택적 correction(원산지 철회)·restaurantCorrection(업소 정정)을 신고 대상에만 같은 트랜잭션으로 반영한다. 접수만으로 공개 정보는 바뀌지 않는다.
 
 업소 정정은 전체 스냅샷·expectedVersion·사유를 받으며 이름/주소/좌표 변경은 동일 업소 확인, 전화 변경은 공개 가능한 업소 연락처 확인을 요구한다. 변경한 필드만 수집 덮어쓰기로부터 보호하고 이전/새 값·행위자·시각을 불변 기록한다. 관리자 조회는 공개 제외 업소도 최근 100건의 이력과 반환한다.
+
+관리 요약(`GET /admin/overview`)은 검토 대기 제보와 오류 신고의 건수·가장 오래된 접수 시각, 확정하지 않은 매칭 건수, 가장 최근 수집 작업 하나를 준다. 기다리는 것이 없으면 시각이, 작업이 없으면 작업이 비어 있다.
+
+관리자 가게 찾기(`GET /admin/restaurants?name=`)는 이름에 글자가 든 가게를 이름순으로 최대 20곳 주고 더 있으면 `truncated`가 참이다. 앞뒤 공백을 뺀 두 글자 이상 200자까지 받으며 어기면 400 `INVALID_RESTAURANT_SEARCH`다. `%`와 `_`는 글자로 찾는다. 폐업했거나 공개에서 빠진 가게도 나오므로 관리자만 쓸 수 있다.
+
+제보와 오류 신고 목록은 조건에 맞는 전체 건수 `totalCount`를 함께 준다. 본인 목록에서는 본인 것만 센다. 제보 목록의 줄은 새 위치 제보인지 알리는 `newLocation`을 준다. 관리자 원산지 목록(`GET /admin/origins`)도 `totalCount`를 주고 `restaurantName`으로 가게 이름을 거른다(200자까지, 글자 그대로 찾음).
 
 원산지 정정은 같은 scope·식재료의 기존 기록만 철회하고 원문과 감사 이력을 보존한다. 지정·매칭·수집은 현재 소스 자격과 이용 조건을 검사한다. 수집 소스의 adapterAvailable은 실제 등록 어댑터 여부이며 현재 실사용 어댑터는 없다. 부적합 일반음식점 소스는 재실행·과거 관찰본 반영도 차단한다.

@@ -42,6 +42,12 @@ public final class RestaurantAdministration {
       String reason,
       Instant createdAt) {}
 
+  @Schema(name = "RestaurantAdminSearchItem")
+  public record SearchItem(UUID id, String name, String address, String businessStatus) {}
+
+  @Schema(name = "RestaurantAdminSearchResult")
+  public record SearchResult(List<SearchItem> items, boolean truncated) {}
+
   @Schema(name = "RestaurantAdminView")
   public record View(UUID id, long version, Snapshot snapshot, List<Audit> corrections) {}
 }

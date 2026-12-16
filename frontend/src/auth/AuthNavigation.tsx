@@ -6,46 +6,17 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
-import {
-  connectSession,
-  logout,
-  restoreSession,
-  sessionSnapshot,
-  subscribeSession,
-} from "./session";
+import { adminLinks } from "../admin/navigation";
+import { sessionSnapshot, subscribeSession } from "./session";
+import { useSignOut } from "./sessionHooks";
 import { SkeletonWord } from "../ui/Skeleton";
 import { useMediaQuery } from "../ui/useMediaQuery";
 
 export function AuthNavigation() {
-  const client = useQueryClient();
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const compact = useMediaQuery("(max-width: 640px)");
-  const [error, setError] = useState("");
-  const [signingOut, setSigningOut] = useState(false);
-  useEffect(() => {
-    const disconnect = connectSession(() => {
-      void client.cancelQueries({ queryKey: ["private"] });
-      client.removeQueries({ queryKey: ["private"] });
-    });
-    void restoreSession();
-    return disconnect;
-  }, [client]);
-  async function signOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    setError("");
-    try {
-      await logout();
-    } catch {
-      setError(
-        "이 기기에서는 로그아웃했지만 서버에서도 로그아웃됐는지 확인하지 못했어요. 다시 시도해 주세요.",
-      );
-    } finally {
-      setSigningOut(false);
-    }
-  }
+  const { signOut, signingOut, error } = useSignOut();
   const likes = <Link to="/likes">좋아요</Link>;
   const account = (
     <>
@@ -56,19 +27,21 @@ export function AuthNavigation() {
   );
   const rest = (
     <>
-      {session.member?.role === "ADMIN" && (
-        <details className="admin-menu">
-          <summary>관리</summary>
-          <div>
-            <Link to="/admin/reports">제보 검수</Link>
-            <Link to="/admin/information-reports">오류 신고</Link>
-            <Link to="/admin/ingestion">수집 관리</Link>
-            <Link to="/admin/origins">원산지 정정</Link>
-            <Link to="/admin/designations">지정 정보</Link>
-            <Link to="/admin/matches">가게 매칭</Link>
-          </div>
-        </details>
-      )}
+      {session.member?.role === "ADMIN" &&
+        (compact ? (
+          <details className="admin-menu">
+            <summary>관리</summary>
+            <div>
+              {adminLinks.map((link) => (
+                <Link key={link.to} to={link.to}>
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <Link to="/admin">관리</Link>
+        ))}
       <button type="button" className="sign-out" onClick={() => void signOut()}>
         로그아웃
       </button>

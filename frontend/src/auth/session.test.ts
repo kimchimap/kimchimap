@@ -54,6 +54,27 @@ describe("브라우저 인증 세션", () => {
     local.mockRestore();
   });
 
+  it("거절된 요청은 상태와 서버 오류 코드를 함께 전하고, 본문이 없으면 상태만 전한다", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await session.refreshSession();
+    fetch.mockImplementationOnce(() =>
+      Promise.resolve(json({ code: "RESTAURANT_SOURCE_CONFLICT" }, 409)),
+    );
+    await expect(
+      session.authenticatedFetch("/api/v1/admin/matches/review"),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "RESTAURANT_SOURCE_CONFLICT",
+    });
+    fetch.mockImplementationOnce(() =>
+      Promise.resolve(new Response(null, { status: 503 })),
+    );
+    await expect(
+      session.authenticatedFetch("/api/v1/admin/matches/review"),
+    ).rejects.toMatchObject({ status: 503, code: undefined });
+  });
+
   it("탭 잠금 안에서 쿠키 갱신을 수행한다", async () => {
     const fetch = server();
     const lock = vi.fn((_name: string, action: () => Promise<void>) =>

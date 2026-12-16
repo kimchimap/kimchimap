@@ -8,17 +8,15 @@ import {
   getReport,
   informationReportError,
   listReports,
-  resolveReport,
   submitReport,
 } from "./api";
-import { getAdminRestaurant } from "../restaurant/admin-api";
 import { ApiError, getRestaurant } from "../api/client";
 import { TestRouter } from "../test/router";
 import {
-  InformationReportsPage,
-  InformationReportDetailPage,
+  MemberInformationReportDetailPage,
+  MemberInformationReportsPage,
   NewInformationReportPage,
-} from "./InformationReportPages";
+} from "./MemberInformationReportPages";
 vi.mock("../auth/session", () => ({
   sessionSnapshot: vi.fn(),
   subscribeSession: () => () => {},
@@ -29,16 +27,11 @@ vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
   listReports: vi.fn(),
   getReport: vi.fn(),
-  resolveReport: vi.fn(),
   submitReport: vi.fn(),
 }));
 vi.mock("../api/client", async (original) => ({
   ...(await original<typeof import("../api/client")>()),
   getRestaurant: vi.fn(),
-}));
-vi.mock("../restaurant/admin-api", async (original) => ({
-  ...(await original<typeof import("../restaurant/admin-api")>()),
-  getAdminRestaurant: vi.fn(),
 }));
 const member = {
   status: "authenticated" as const,
@@ -51,7 +44,7 @@ beforeEach(() => {
     member: null,
   });
 });
-function show(admin = false, detail = false) {
+function show(detail = false) {
   return render(
     <QueryClientProvider
       client={
@@ -64,9 +57,9 @@ function show(admin = false, detail = false) {
             path="/reports/:id"
             element={
               detail ? (
-                <InformationReportDetailPage admin={admin} />
+                <MemberInformationReportDetailPage />
               ) : (
-                <InformationReportsPage admin={admin} />
+                <MemberInformationReportsPage />
               )
             }
           />
@@ -78,15 +71,6 @@ function show(admin = false, detail = false) {
 it("비로그인 사용자의 비공개 신고를 요청하지 않는다", () => {
   show();
   expect(screen.getByRole("link", { name: "로그인" })).toBeInTheDocument();
-  expect(listReports).not.toHaveBeenCalled();
-});
-it("일반 회원에게 관리자 신고를 요청하지 않는다", () => {
-  vi.mocked(sessionSnapshot).mockReturnValue({
-    status: "authenticated",
-    member: { id: "member", role: "USER" },
-  });
-  show(true);
-  expect(screen.getByRole("alert")).toHaveTextContent("관리자만");
   expect(listReports).not.toHaveBeenCalled();
 });
 it("내 신고 목록 상태 필터를 서버에 전달한다", async () => {
@@ -165,7 +149,7 @@ it("신고 상세는 처리 결과와 처리한 날을 보여 주고 사진이 �
     resolutionReason: "확인하고 고쳤어요.",
     resolvedAt: "2026-12-16T01:00:00Z",
   });
-  show(false, true);
+  show(true);
   expect(
     await screen.findByRole("heading", { name: "가상 테스트 가게" }),
   ).toBeInTheDocument();
@@ -199,7 +183,7 @@ it("검토를 기다리는 신고 상세는 기다리는 중이라고 알린다"
     description: "간판 이름이 달라요.",
   });
   vi.mocked(authenticatedFetch).mockRejectedValue(new ApiError(503));
-  show(false, true);
+  show(true);
   expect(
     await screen.findByText(/관리자가 신고 내용을 확인하고 있어요/),
   ).toBeInTheDocument();
@@ -359,85 +343,4 @@ it("가게를 고르지 않았거나 찾지 못하면 양식 대신 갈 곳을 �
   expect(
     await screen.findByRole("heading", { name: "가상 테스트 가게" }),
   ).toBeInTheDocument();
-});
-it("관리자 처리 충돌은 대기 상태를 유지하고 최신 내용 확인을 안내한다", async () => {
-  vi.mocked(sessionSnapshot).mockReturnValue({
-    status: "authenticated",
-    member: { id: "admin", role: "ADMIN" },
-  });
-  vi.mocked(getReport).mockResolvedValue({
-    id: "test-report",
-    restaurantName: "가상 테스트 업소",
-    category: "ORIGIN_CHANGED",
-    state: "PENDING",
-    version: 3,
-    mediaIds: [],
-    description: "표시 내용이 변경되었습니다.",
-  });
-  vi.mocked(resolveReport).mockRejectedValue(new ApiError(409));
-  show(true, true);
-  const user = userEvent.setup();
-  await user.type(
-    await screen.findByLabelText("확인 내용과 처리 사유"),
-    "테스트 재확인",
-  );
-  await user.click(screen.getByRole("button", { name: "신고 처리 반영" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("최신 내용");
-  expect(resolveReport).toHaveBeenCalledWith("test-report", {
-    expectedVersion: 3,
-    decision: "DISMISSED",
-    reason: "테스트 재확인",
-  });
-  expect(screen.getByText(/원산지가 달라요 · 검토 대기/)).toBeInTheDocument();
-});
-
-it("신고 처리와 폐업 정정을 같은 요청으로 전달한다", async () => {
-  vi.mocked(sessionSnapshot).mockReturnValue({
-    status: "authenticated",
-    member: { id: "admin", role: "ADMIN" },
-  });
-  vi.mocked(getReport).mockResolvedValue({
-    id: "test-report",
-    restaurantId: "shop",
-    state: "PENDING",
-    version: 2,
-    category: "CLOSED",
-    mediaIds: [],
-  });
-  vi.mocked(getAdminRestaurant).mockResolvedValue({
-    id: "shop",
-    version: 5,
-    snapshot: {
-      name: "테스트 가상 업소",
-      address: "테스트 주소",
-      businessStatus: "OPEN",
-    },
-  });
-  vi.mocked(resolveReport).mockRejectedValue(new ApiError(409));
-  show(true, true);
-  const user = userEvent.setup();
-  await user.selectOptions(
-    await screen.findByLabelText("처리 결과"),
-    "RESOLVED",
-  );
-  await user.click(screen.getByLabelText("업소 정보도 함께 정정"));
-  await user.selectOptions(await screen.findByLabelText("영업 상태"), "CLOSED");
-  await user.type(
-    screen.getByLabelText("확인 내용과 처리 사유"),
-    "폐업 현장 확인",
-  );
-  await user.click(screen.getByRole("button", { name: "신고 처리 반영" }));
-  await screen.findByRole("alert");
-  expect(resolveReport).toHaveBeenCalledWith(
-    "test-report",
-    expect.objectContaining({
-      expectedVersion: 2,
-      decision: "RESOLVED",
-      restaurantCorrection: expect.objectContaining({
-        expectedVersion: 5,
-        businessStatus: "CLOSED",
-        reason: "폐업 현장 확인",
-      }),
-    }),
-  );
 });

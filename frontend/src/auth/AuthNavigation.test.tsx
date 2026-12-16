@@ -100,7 +100,7 @@ it("메뉴에서 다른 화면으로 가거나 바깥을 누르면 닫힌다", a
   await user.click(screen.getByRole("link", { name: "다른 곳" }));
   expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
-it("관리자에게는 메뉴 안에 관리 항목을 접어서 보여 주고 가게라는 말을 쓴다", async () => {
+it("관리자에게는 좁은 화면의 메뉴 안에 관리 항목 여덟 개를 접어서 보여 주고 가게라는 말을 쓴다", async () => {
   narrow(true);
   vi.mocked(sessionSnapshot).mockReturnValue({
     status: "authenticated",
@@ -110,11 +110,37 @@ it("관리자에게는 메뉴 안에 관리 항목을 접어서 보여 주고 �
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "메뉴" }));
   await user.click(screen.getByText("관리"));
-  expect(screen.getByRole("link", { name: "가게 매칭" })).toHaveAttribute(
-    "href",
-    "/admin/matches",
-  );
+  const group = screen.getByText("관리").closest("details")!;
+  expect(
+    within(group)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["관리 홈", "/admin"],
+    ["제보 검수", "/admin/reports"],
+    ["오류 신고", "/admin/information-reports"],
+    ["가게 정보 정정", "/admin/restaurants"],
+    ["원산지 정정", "/admin/origins"],
+    ["지정 정보", "/admin/designations"],
+    ["가게 매칭", "/admin/matches"],
+    ["수집 관리", "/admin/ingestion"],
+  ]);
   expect(screen.queryByText(/업소/)).not.toBeInTheDocument();
+});
+it("넓은 화면의 관리자 머리글에서는 관리가 관리 홈으로 가는 링크 하나다", () => {
+  narrow(false);
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "authenticated",
+    member: { id: "test-admin", role: "ADMIN" },
+  });
+  show();
+  expect(screen.getByRole("link", { name: "관리" })).toHaveAttribute(
+    "href",
+    "/admin",
+  );
+  expect(
+    screen.queryByRole("link", { name: "제보 검수" }),
+  ).not.toBeInTheDocument();
 });
 it("로그인하지 않았으면 좁은 화면에서도 메뉴 단추 없이 좋아요와 로그인을 보여 준다", () => {
   narrow(true);

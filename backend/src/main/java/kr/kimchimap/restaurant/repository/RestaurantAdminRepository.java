@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import kr.kimchimap.restaurant.dto.RestaurantAdministration.SearchItem;
 import kr.kimchimap.restaurant.dto.RestaurantAdministration.Snapshot;
 import kr.kimchimap.restaurant.entity.BusinessPhone;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,6 +52,15 @@ public class RestaurantAdminRepository {
         .param("id", id)
         .query(Row.class)
         .optional();
+  }
+
+  public List<SearchItem> search(String namePattern, int limit) {
+    return jdbc.sql(
+            "SELECT id,name,address,business_status FROM app.restaurant WHERE name ILIKE :name ESCAPE '\\' ORDER BY name,id LIMIT :limit")
+        .param("name", namePattern)
+        .param("limit", limit)
+        .query(SearchItem.class)
+        .list();
   }
 
   public List<AuditRow> audits(UUID id) {

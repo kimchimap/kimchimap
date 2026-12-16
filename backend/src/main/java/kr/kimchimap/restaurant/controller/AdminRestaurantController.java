@@ -19,6 +19,11 @@ public class AdminRestaurantController {
     this.restaurants = restaurants;
   }
 
+  @GetMapping
+  public RestaurantAdministration.SearchResult search(@RequestParam String name) {
+    return restaurants.search(name);
+  }
+
   @GetMapping("/{id}")
   public RestaurantAdministration.View detail(@PathVariable UUID id) {
     return restaurants.detail(id);

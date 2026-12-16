@@ -27,12 +27,15 @@ export async function requestRun(
     )
   ).json();
 }
-export const jobStates: Record<string, string> = {
-  QUEUED: "실행 대기",
-  RUNNING: "수집 중",
-  WAITING: "재시도 대기",
-  SUCCEEDED: "조회 범위 처리 완료",
-  PARTIAL: "일부 처리 · 재개 필요",
-  FAILED: "실패",
-  CANCELLED: "취소",
+export const modes: Record<string, string> = {
+  INCREMENTAL: "증분 수집",
+  FULL: "전체 대조",
 };
+// 끝난 작업만 마지막으로 바뀐 때를 끝난 때로 본다. 응답에 끝난 시각이 따로 없다.
+export function jobEnd(job: Job): string | undefined {
+  return ["SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"].includes(
+    job.status ?? "",
+  )
+    ? job.updatedAt
+    : undefined;
+}

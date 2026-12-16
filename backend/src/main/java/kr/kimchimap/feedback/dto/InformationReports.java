@@ -51,5 +51,7 @@ public final class InformationReports {
       Instant createdAt) {}
 
   @Schema(name = "InformationReportPage")
-  public record Page(List<Item> items, UUID nextCursor) {}
+  public record Page(List<Item> items, UUID nextCursor, long totalCount) {}
+
+  public record Queue(long count, Instant oldestCreatedAt) {}
 }

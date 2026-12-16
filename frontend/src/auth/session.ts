@@ -119,6 +119,14 @@ export function refreshSession(): Promise<void> {
   return refreshFlight;
 }
 
+// 같은 409라도 까닭이 다르므로 서버가 준 오류 코드를 함께 전한다.
+async function problemCode(response: Response): Promise<string | undefined> {
+  const problem = (await response.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  return typeof problem?.code === "string" ? problem.code : undefined;
+}
+
 export async function authenticatedFetch(
   path: string,
   options: RequestInit = {},
@@ -153,7 +161,8 @@ export async function authenticatedFetch(
     response = await send();
   }
   if (response.status === 401) clear("expired", true);
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok)
+    throw new ApiError(response.status, await problemCode(response));
   return response;
 }
 

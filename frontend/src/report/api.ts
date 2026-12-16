@@ -7,13 +7,6 @@ export type Report = components["schemas"]["ReportView"];
 export type Claim = components["schemas"]["ReportClaim"];
 export type Country = components["schemas"]["CountryItem"];
 export type Ingredient = components["schemas"]["IngredientItem"];
-export const states: Record<string, string> = {
-  PENDING: "검수 대기",
-  APPROVED: "승인",
-  REJECTED: "반려",
-  NEEDS_MORE_INFO: "보완 요청",
-  WITHDRAWN: "철회",
-};
 export const usages: Record<string, string> = {
   SIDE_DISH: "반찬용",
   STEW: "찌개용",

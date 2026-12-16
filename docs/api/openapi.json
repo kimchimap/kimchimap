@@ -12,6 +12,67 @@
         },
         "type": "object"
       },
+      "AdminOverview": {
+        "properties": {
+          "informationReports": {
+            "$ref": "#/components/schemas/AdminOverviewQueue"
+          },
+          "latestIngestionJob": {
+            "$ref": "#/components/schemas/AdminOverviewJob"
+          },
+          "pendingMatches": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/AdminOverviewQueue"
+          }
+        },
+        "type": "object"
+      },
+      "AdminOverviewJob": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "quarantinedCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AdminOverviewQueue": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "oldestCreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Bounds": {
         "properties": {
           "east": {
@@ -439,6 +500,10 @@
           "nextCursor": {
             "format": "uuid",
             "type": "string"
+          },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1208,6 +1273,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "truncated": {
             "type": "boolean"
           }
@@ -1397,6 +1466,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "newLocation": {
+            "type": "boolean"
+          },
           "restaurantId": {
             "format": "uuid",
             "type": "string"
@@ -1447,6 +1519,10 @@
           "nextCursor": {
             "format": "uuid",
             "type": "string"
+          },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1645,6 +1721,38 @@
           "expectedVersion",
           "reason"
         ],
+        "type": "object"
+      },
+      "RestaurantAdminSearchItem": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "businessStatus": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RestaurantAdminSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RestaurantAdminSearchItem"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "RestaurantAdminSnapshot": {
@@ -2713,6 +2821,14 @@
           },
           {
             "in": "query",
+            "name": "restaurantName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2796,6 +2912,31 @@
         ],
         "tags": [
           "admin-origin-controller"
+        ]
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "admin-overview-controller"
         ]
       }
     },
@@ -2932,6 +3073,41 @@
         ],
         "tags": [
           "admin-report-controller"
+        ]
+      }
+    },
+    "/api/v1/admin/restaurants": {
+      "get": {
+        "operationId": "search_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantAdminSearchResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "admin-restaurant-controller"
         ]
       }
     },
