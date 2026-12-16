@@ -28,7 +28,7 @@ public class RestaurantRegistrationService {
       throw new ApiException(
           HttpStatus.CONFLICT,
           "RESTAURANT_MATCH_REQUIRED",
-          "같은 이름·주소의 업소가 있습니다. 기존 업소 여부를 확인해 주세요.");
+          "같은 이름·주소의 가게가 있습니다. 기존 가게 여부를 확인해 주세요.");
     return restaurants.create(input, phone);
   }
 }

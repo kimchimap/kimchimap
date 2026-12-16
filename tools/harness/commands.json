@@ -117,7 +117,7 @@
       "frontend/playwright.external.config.ts"
     ],
     "cwd": ".",
-    "plan": "docs/plans/active/final-product-validation.md"
+    "plan": "docs/plans/completed/final-product-validation.md"
   },
   "dev-frontend": {
     "argv": [

@@ -140,12 +140,14 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
     page.getByRole("heading", { name: "가상 테스트 지도 업소", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("좋아요 12개")).toBeVisible();
-  await expect(page.getByText("배추 · 상충 정보 · 검토 필요")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "배추 상충 정보, 검토 필요" }),
+  ).toBeVisible();
   await expect(
     page.getByText("인증 날짜 (국산김치맵 제보 승인)"),
   ).toBeVisible();
   await expect(page.getByText("2026. 9. 4.", { exact: true })).toBeVisible();
-  await expect(page.getByText("대한민국 50% · 중국 50%")).toBeVisible();
+  await expect(page.getByText("대한민국 50%, 중국 50%")).toBeVisible();
   await expect(
     page.getByText("오래된 확인 정보", { exact: true }),
   ).toBeVisible();

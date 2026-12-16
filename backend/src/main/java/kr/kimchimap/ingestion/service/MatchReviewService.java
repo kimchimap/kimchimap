@@ -67,7 +67,7 @@ public class MatchReviewService {
                     .noneMatch(candidate -> candidate.id().equals(input.restaurantId())))
         || !matched && input.restaurantId() != null)
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "INVALID_MATCH_TARGET", "확인한 후보 업소 또는 별도 업소 생성을 선택해 주세요.");
+          HttpStatus.BAD_REQUEST, "INVALID_MATCH_TARGET", "확인한 후보 가게 또는 별도 가게 생성을 선택해 주세요.");
     var observation = observation(row.observation());
     UUID target =
         restaurants.resolveMatch(

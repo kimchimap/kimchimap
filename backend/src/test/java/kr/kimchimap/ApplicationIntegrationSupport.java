@@ -8,6 +8,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.Map;
 import kr.kimchimap.auth.service.SessionService;
@@ -114,6 +116,11 @@ public abstract class ApplicationIntegrationSupport {
     return member.role().equals("ADMIN")
         ? sessions.createAdministrator(member)
         : sessions.create(member);
+  }
+
+  /** 조회는 DB 시각으로 공개 여부를 판단하므로 컨테이너와 이 컴퓨터의 시계가 달라도 흔들리지 않게 한다. */
+  protected Instant databaseNow() {
+    return jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", OffsetDateTime.class).toInstant();
   }
 
   protected String base() {

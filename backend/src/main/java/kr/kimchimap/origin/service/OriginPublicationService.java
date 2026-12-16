@@ -35,7 +35,7 @@ public class OriginPublicationService {
                 .orElseThrow(
                     () ->
                         new ApiException(
-                            HttpStatus.BAD_REQUEST, "INVALID_SCOPE", "업소에 해당하는 메뉴·용도를 선택해 주세요."));
+                            HttpStatus.BAD_REQUEST, "INVALID_SCOPE", "가게에 해당하는 메뉴·용도를 선택해 주세요."));
     var now = clock.instant();
     UUID evidence = origins.evidence(input);
     for (var assertion : input.assertions()) {

@@ -68,8 +68,4 @@ public record OriginValue(Classification classification, List<Component> compone
         || knownRatios < components.size() && total.compareTo(BigDecimal.ONE) >= 0) valid = false;
     if (!valid) throw new IllegalArgumentException("원산지 분류와 구성 정보가 일치하지 않습니다.");
   }
-
-  public boolean isPureDomestic() {
-    return classification == Classification.DOMESTIC;
-  }
 }

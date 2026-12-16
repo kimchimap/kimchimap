@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.*;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -492,7 +491,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
         "INSERT INTO app.restaurant(id,name,address,business_status,coordinate_status,published) VALUES (?,?,'테스트 주소','UNKNOWN','MISSING',true)",
         id,
         "가상 테스트 신고 가게 " + id);
-    var now = Instant.now();
+    var now = databaseNow();
     UUID scope =
         origins.approve(
             new OriginPublicationRequest(
