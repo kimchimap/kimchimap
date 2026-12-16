@@ -28,7 +28,8 @@ public class SessionRepository {
     this.redis = redis;
   }
 
-  public String create(UUID id, UUID member, long version, String hash, Duration lifetime) {
+  public String create(
+      UUID id, UUID member, long version, String hash, Duration lifetime, boolean administrator) {
     return redis.execute(
         CREATE,
         List.of(SESSION + id, MEMBER + member, TOKEN + hash),
@@ -37,7 +38,8 @@ public class SessionRepository {
         Long.toString(version),
         hash,
         Long.toString(lifetime.toMillis()),
-        SESSION);
+        SESSION,
+        Boolean.toString(administrator));
   }
 
   public Optional<UUID> lookup(String hash) {
@@ -56,14 +58,18 @@ public class SessionRepository {
 
   public Optional<ActiveSession> active(UUID id) {
     var fields =
-        redis.opsForHash().multiGet(SESSION + id, List.of("status", "member", "version", "expiry"));
+        redis
+            .opsForHash()
+            .multiGet(
+                SESSION + id, List.of("status", "member", "version", "expiry", "administrator"));
     if (!"ACTIVE".equals(fields.get(0))) return Optional.empty();
     return Optional.of(
         new ActiveSession(
             id,
             UUID.fromString((String) fields.get(1)),
             Long.parseLong((String) fields.get(2)),
-            Instant.ofEpochMilli(Long.parseLong((String) fields.get(3)))));
+            Instant.ofEpochMilli(Long.parseLong((String) fields.get(3))),
+            "true".equals(fields.get(4))));
   }
 
   public void revoke(UUID id) {

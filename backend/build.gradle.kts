@@ -109,18 +109,18 @@ spotless {
   }
 }
 
-tasks.register<JavaExec>("memberAdmin") {
+tasks.register<JavaExec>("adminAccount") {
   group = "application"
-  description = "서버 운영자의 회원 권한 변경 계획·명시적 적용"
+  description = "관리자 계정 만들기·비밀번호 변경·OTP 연결 해제·정지"
   classpath = sourceSets.main.get().runtimeClasspath
   mainClass = "kr.kimchimap.KimchimapApplication"
+  standardInput = System.`in`
   args(
-      "--app.member.command=admin",
-      "--app.member.id=${providers.gradleProperty("memberId").getOrElse("")}",
-      "--app.member.role=${providers.gradleProperty("memberRole").getOrElse("ADMIN")}",
-      "--app.member.reason=${providers.gradleProperty("memberReason").getOrElse("")}",
-      "--app.member.apply=${providers.gradleProperty("memberApply").getOrElse("false")}",
+      "--app.admin.command=${providers.gradleProperty("adminCommand").getOrElse("")}",
+      "--app.admin.login-id=${providers.gradleProperty("adminId").getOrElse("")}",
       "--app.ingestion.worker-enabled=false",
+      "--spring.main.banner-mode=off",
+      "--logging.level.root=off",
       "--server.port=0",
   )
 }

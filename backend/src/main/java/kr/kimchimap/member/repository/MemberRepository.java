@@ -44,8 +44,38 @@ public class MemberRepository {
     throw new IllegalStateException("회원 등록 상태를 확인하지 못했습니다.");
   }
 
+  public Optional<MemberIdentity> createAdministrator(String loginId, String actor) {
+    var created =
+        jdbc.sql(
+                """
+        INSERT INTO app.member(id,provider,provider_subject,role)
+        VALUES (:id,'ADMIN',:login,'ADMIN')
+        ON CONFLICT(provider,provider_subject) DO NOTHING
+        RETURNING id,role,status,security_version
+        """)
+            .param("id", UUID.randomUUID())
+            .param("login", loginId)
+            .query(MemberIdentity.class)
+            .optional();
+    created.ifPresent(
+        member -> recordSecurityChange(member.id(), "ACTIVE:ADMIN", "관리자 계정 생성", actor));
+    return created;
+  }
+
+  public Optional<MemberIdentity> findAdministrator(String loginId) {
+    return jdbc.sql(
+            """
+        SELECT id,role,status,security_version FROM app.member
+        WHERE provider='ADMIN' AND provider_subject=:login
+        """)
+        .param("login", loginId)
+        .query(MemberIdentity.class)
+        .optional();
+  }
+
   public long countExcludingWithdrawn() {
-    return jdbc.sql("SELECT count(*) FROM app.member WHERE status<>'WITHDRAWN'")
+    return jdbc.sql(
+            "SELECT count(*) FROM app.member WHERE provider='KAKAO' AND status<>'WITHDRAWN'")
         .query(Long.class)
         .single();
   }
@@ -70,10 +100,14 @@ public class MemberRepository {
             .param("status", status)
             .update();
     if (count != 1) throw new IllegalArgumentException("변경할 회원을 찾을 수 없습니다.");
+    recordSecurityChange(id, status + ":" + role, reason, actor);
+  }
+
+  private void recordSecurityChange(UUID id, String action, String reason, String actor) {
     jdbc.sql(
             "INSERT INTO app.member_security_history(member_id,action,reason,actor_reference) VALUES (:id,:action,:reason,:actor)")
         .param("id", id)
-        .param("action", status + ":" + role)
+        .param("action", action)
         .param("reason", reason)
         .param("actor", actor)
         .update();

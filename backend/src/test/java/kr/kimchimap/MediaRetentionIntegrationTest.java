@@ -369,7 +369,7 @@ class MediaRetentionIntegrationTest extends ApplicationIntegrationSupport {
   void everyRedisKeyWrittenByTheApplicationExpires() throws Exception {
     User owner = user(false);
     report(owner, restaurant(), image(owner));
-    var issued = sessions.create(members.requireActive(owner.id()));
+    var issued = signIn(sessions, members.requireActive(owner.id()));
     var rotated = sessions.rotate(issued.refreshToken());
     sessions.allowRefresh("203.0.113.10");
     sessions.revoke(rotated.session().id());
@@ -444,7 +444,7 @@ class MediaRetentionIntegrationTest extends ApplicationIntegrationSupport {
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private UUID restaurant() {

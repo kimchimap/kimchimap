@@ -7,6 +7,7 @@
 | 공개 검색·상세 | POST /restaurants/search, GET /restaurants/{id}, GET /restaurants/{id}/likes |
 | 카탈로그 | GET /catalogs/ingredients, /catalogs/countries |
 | 인증 | GET /auth/login/kakao, /auth/callback/kakao, /auth/csrf; POST /auth/refresh, /auth/logout, /auth/logout-all |
+| 관리자 로그인 | POST /auth/admin/password, /auth/admin/code |
 | 회원 | GET/DELETE /members/me |
 | 좋아요 | GET /likes, GET/PUT/DELETE /likes/{restaurantId} |
 | 사진 | POST /media, GET /media/{id}, GET /media/{id}/public |
@@ -31,6 +32,8 @@
 ## 인증·오류
 
 카카오 callback은 `/api/v1/auth/callback/kakao`, 로컬 Redirect URI는 `http://localhost:5173/api/v1/auth/callback/kakao`다. 인가 코드·state·PKCE·OIDC를 서버에서 처리하고 Refresh 쿠키를 설정한 뒤 토큰 없는 `/auth/complete`로 이동한다. 키가 없으면 시작을 503으로 거부한다.
+
+관리자 로그인은 두 요청이다. `password`는 아이디와 비밀번호를 확인하고 5분짜리 `challenge`를 주며, OTP를 연결한 적이 없을 때만 `otpSecret`과 `otpUri`를 함께 준다. `code`는 `challenge`와 인증번호 6자리를 받아 Refresh 쿠키를 설정하고 204를 준다. 실패는 401 `ADMIN_LOGIN_INVALID`(없는 아이디·틀린 비밀번호·정지 구분 없음), `ADMIN_CODE_INVALID`, `ADMIN_LOGIN_EXPIRED`, 429 `ADMIN_LOGIN_LIMITED`다. 관리자의 `DELETE /members/me`는 409 `ADMIN_WITHDRAWAL_UNAVAILABLE`이다.
 
 갱신·로그아웃은 동일 Origin과 CSRF 토큰/쿠키가 필요하다. 전체 로그아웃은 서비스 Bearer도 필요하다. 보호 API는 JWT와 활성 Redis 세션·현재 계정 상태를 검사한다. 회원 탈퇴는 전체 세션 폐기와 공급자 식별자 연결 제거를 수행하며 동일 카카오 재가입은 별도 회원이다.
 

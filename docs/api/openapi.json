@@ -191,6 +191,23 @@
         },
         "type": "object"
       },
+      "CodeRequest": {
+        "properties": {
+          "challenge": {
+            "pattern": "[A-Za-z0-9_-]{43}",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "[0-9]{6}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "code"
+        ],
+        "type": "object"
+      },
       "Component": {
         "properties": {
           "countryCode": {
@@ -1382,6 +1399,42 @@
           "reason",
           "scopeId",
           "withdrawRecordIds"
+        ],
+        "type": "object"
+      },
+      "PasswordRequest": {
+        "properties": {
+          "loginId": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 72,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "loginId",
+          "password"
+        ],
+        "type": "object"
+      },
+      "PasswordResponse": {
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "otpSecret": {
+            "type": "string"
+          },
+          "otpUri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
         ],
         "type": "object"
       },
@@ -3190,6 +3243,59 @@
         ],
         "tags": [
           "admin-restaurant-controller"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/code": {
+      "post": {
+        "operationId": "code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "admin-login-controller"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/password": {
+      "post": {
+        "operationId": "password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "admin-login-controller"
         ]
       }
     },

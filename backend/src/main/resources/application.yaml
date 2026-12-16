@@ -58,6 +58,8 @@ app:
     jwt-audience: ${JWT_AUDIENCE:kimchimap-api}
     access-lifetime: ${ACCESS_TOKEN_LIFETIME:10m}
     session-lifetime: ${SESSION_MAX_LIFETIME:14d}
+    administrator-session-lifetime: ${ADMIN_SESSION_LIFETIME:12h}
+    otp-key: ${OTP_ENCRYPTION_KEY:}
   media:
     root: ${MEDIA_ROOT:.local/media}
     cleanup-delay: PT1H

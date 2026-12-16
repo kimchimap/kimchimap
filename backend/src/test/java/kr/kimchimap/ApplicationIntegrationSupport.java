@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.Map;
+import kr.kimchimap.auth.service.SessionService;
+import kr.kimchimap.member.dto.MemberIdentity;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -105,6 +107,13 @@ public abstract class ApplicationIntegrationSupport {
     } catch (IOException exception) {
       throw new IllegalStateException(exception);
     }
+  }
+
+  /** 관리자 권한은 OTP까지 확인한 세션에만 있으므로 관리자면 그 세션을 만든다. */
+  protected static SessionService.Issued signIn(SessionService sessions, MemberIdentity member) {
+    return member.role().equals("ADMIN")
+        ? sessions.createAdministrator(member)
+        : sessions.create(member);
   }
 
   protected String base() {

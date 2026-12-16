@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -198,4 +198,26 @@ it("처리할 일도 수집 작업도 없으면 그렇다고 알리고, 요약�
   expect(
     await screen.findByRole("link", { name: /검토 대기 제보/ }),
   ).toBeInTheDocument();
+});
+
+it("창 폭이 바뀌어 틀이 달라져도 적던 내용이 남는다", async () => {
+  let wide = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return query.includes("min-width") ? wide : false;
+    },
+    addEventListener: (_type: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) =>
+      listeners.delete(listener),
+  }));
+  show("/admin/restaurants");
+  await userEvent.type(await screen.findByLabelText("가게 이름"), "가상 김치");
+  act(() => {
+    wide = false;
+    listeners.forEach((listener) => listener());
+  });
+  expect(screen.getByRole("banner")).toBeInTheDocument();
+  expect(screen.getByLabelText("가게 이름")).toHaveValue("가상 김치");
 });

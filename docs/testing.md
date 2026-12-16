@@ -9,6 +9,7 @@
 | 원산지 | 미확인!=수입, 국가미표기 수입, 혼합!=순수 국내, 다른 김치 scope 합성 금지, 만료/분쟁, 재수집 확인일 불변, 지정→부재료 추정 금지, 결정적 publication | 단위+DB, P03/P04 |
 | OAuth/JWT | 정상/실패/state/nonce/PKCE, 변조·만료·issuer/audience·alg none/혼동·kid·jti/sid 검증, 코드/토큰 URL 유출 없음 | 통제 공급자+단위, P06 |
 | Redis 인증 | 회전/실제 이전 토큰 재사용/family 폐기, 임의 토큰 공격 불가, 동시 갱신/응답 유실, 로그아웃/전체 로그아웃 후 JWT 거부, 탈퇴·정지·현재 권한, TTL/절대 만료, Redis 장애/유실 | 실제 Redis 통합, P06 |
+| 관리자 로그인 | RFC 6238 예시 값, 첫 연결, 같은 번호 재사용 거부, 틀린 번호로 연결되지 않음, 없는 아이디·틀린 비밀번호·정지를 구분하지 않음, 시도 제한, 비밀번호 변경·연결 해제 뒤 진행 중 로그인 무효, OTP 없는 ADMIN 세션은 관리자 API 403, 관리자의 일반 서비스 이용과 탈퇴 거부, 서버 명령의 표준 입력 비밀번호 |
 | CSRF/인가 | 쿠키 refresh/logout CSRF·Origin 거부, wildcard CORS 금지, USER→ADMIN 거부, prod 비밀 누락 실패, local 예외 차단 | Spring Security 통합 |
 | 제보/미디어 | 본인만 수정/철회, 검수 상태별 전이, 형식·크기·픽셀·위장 확장자·SVG/HTML·EXIF, 비공개 접근·타인 연결 금지, path traversal, 중복 승인/동시 409, 승인 후 수정으로 변조 불가 | 실제 파일·DB, P07 |
 | 수집 | 페이지/checkpoint 재개/멱등, ID 중복/모호 지점, 변경 감지, 비정상 형식·좌표 격리, timeout/429 Retry-After/제한 재시도, 부분 실패, lease 상실 fencing, 목록 누락!=폐업, 정정 보존 | 계약 fixture+실제 DB, P05 |

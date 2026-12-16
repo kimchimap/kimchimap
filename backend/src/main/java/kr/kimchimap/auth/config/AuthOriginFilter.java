@@ -27,7 +27,9 @@ public class AuthOriginFilter extends OncePerRequestFilter {
                 "/api/v1/auth/csrf",
                 "/api/v1/auth/refresh",
                 "/api/v1/auth/logout",
-                "/api/v1/auth/logout-all")
+                "/api/v1/auth/logout-all",
+                "/api/v1/auth/admin/password",
+                "/api/v1/auth/admin/code")
             .contains(request.getServletPath());
     boolean unsafe = !Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
     String supplied = request.getHeader("Origin");

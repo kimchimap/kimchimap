@@ -5,6 +5,7 @@ import { AdminSide } from "./admin/AdminSide";
 import { isAdminPath, wideAdmin } from "./admin/navigation";
 import { AccountPage } from "./auth/AccountPage";
 import { AuthNavigation } from "./auth/AuthNavigation";
+import { AdminLoginPage } from "./auth/AdminLoginPage";
 import { AuthCompletePage, LoginPage } from "./auth/LoginPage";
 import { sessionSnapshot, subscribeSession } from "./auth/session";
 import { useSessionConnection } from "./auth/sessionHooks";
@@ -67,6 +68,7 @@ export function App() {
       <Route path="/reports/new" element={<NewReportPage />} />
       <Route path="/reports" element={<MemberReportsPage />} />
       <Route path="/reports/:id" element={<MemberReportDetailPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin" element={<AdminHomePage />} />
       <Route path="/admin/reports/:id?" element={<AdminReportsPage />} />
       <Route
@@ -103,13 +105,11 @@ export function App() {
       <a className="skip-link" href="#main-content">
         본문으로 이동
       </a>
-      {backoffice ? (
-        <div className="admin-shell">
+      {/* 창 폭이 바뀌어 틀이 달라져도 적던 내용이 남도록 본문은 늘 같은 자리에 둔다. */}
+      <div className={backoffice ? "admin-shell" : "public-shell"}>
+        {backoffice ? (
           <AdminSide />
-          {routes}
-        </div>
-      ) : (
-        <>
+        ) : (
           <header>
             <Link to="/" className="brand">
               <img src={brandLogo} alt="국산김치맵" width="121" height="34" />
@@ -117,14 +117,14 @@ export function App() {
             <span className="preview-label">개발 중</span>
             <AuthNavigation />
           </header>
-          {routes}
-          {pathname !== "/" && (
-            <footer>
-              원산지 정보가 식품의 위생이나 안전성을 인증하는 건 아니에요.
-            </footer>
-          )}
-        </>
-      )}
+        )}
+        {routes}
+        {!backoffice && pathname !== "/" && (
+          <footer>
+            원산지 정보가 식품의 위생이나 안전성을 인증하는 건 아니에요.
+          </footer>
+        )}
+      </div>
     </>
   );
 }

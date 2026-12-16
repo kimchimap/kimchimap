@@ -73,14 +73,16 @@ export function AdminSplit({
   layout?: "even" | "wide-list";
 }) {
   const wide = useMediaQuery(wideAdmin);
-  if (wide)
-    return (
-      <div className={`admin-split${layout ? ` is-${layout}` : ""}`}>
-        <div className="admin-list">{list}</div>
-        <div className="admin-detail">{detail}</div>
-      </div>
-    );
-  return selected ? detail : list;
+  return (
+    <div
+      className={
+        wide ? `admin-split${layout ? ` is-${layout}` : ""}` : undefined
+      }
+    >
+      {(wide || !selected) && <div className="admin-list">{list}</div>}
+      {(wide || selected) && <div className="admin-detail">{detail}</div>}
+    </div>
+  );
 }
 
 // 관리자 화면의 빈 상태와 실패는 그림 없이 옅은 면에 글과 단추만 둔다.

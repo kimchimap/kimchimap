@@ -87,7 +87,12 @@ public class SecurityConfiguration {
                   "/api/v1/auth/callback/kakao")
               .permitAll();
           requests
-              .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh", "/api/v1/auth/logout")
+              .requestMatchers(
+                  HttpMethod.POST,
+                  "/api/v1/auth/refresh",
+                  "/api/v1/auth/logout",
+                  "/api/v1/auth/admin/password",
+                  "/api/v1/auth/admin/code")
               .permitAll();
           requests.requestMatchers("/api/v1/members/me", "/api/v1/auth/logout-all").authenticated();
           requests.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");

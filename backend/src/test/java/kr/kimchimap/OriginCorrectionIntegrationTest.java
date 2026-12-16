@@ -177,7 +177,7 @@ class OriginCorrectionIntegrationTest extends ApplicationIntegrationSupport {
         members.loginWithVerifiedKakaoSubject("test-origin-correction-" + UUID.randomUUID());
     if (admin) members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자", "test-fixture");
     return new Actor(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private HttpResponse<String> correct(Actor actor, UUID scope, long version, List<UUID> records)

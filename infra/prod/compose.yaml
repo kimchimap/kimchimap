@@ -67,6 +67,7 @@ services:
       JWT_PRIVATE_KEY_PATH: /run/kimchimap/jwt-private.jwk
       JWT_KEY_ID: ${JWT_KEY_ID:?서버 생성 비밀이 필요합니다}
       SEARCH_CURSOR_SECRET: ${SEARCH_CURSOR_SECRET:?서버 생성 비밀이 필요합니다}
+      OTP_ENCRYPTION_KEY: ${OTP_ENCRYPTION_KEY:?서버 생성 비밀이 필요합니다}
       MEDIA_ROOT: /var/lib/kimchimap/media
       DISCORD_OPS_WEBHOOK_URL: ${DISCORD_OPS_WEBHOOK_URL:-}
       DISCORD_ERROR_WEBHOOK_URL: ${DISCORD_ERROR_WEBHOOK_URL:-}

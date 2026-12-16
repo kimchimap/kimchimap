@@ -156,7 +156,7 @@ class KakaoLoginIntegrationTest extends ApplicationIntegrationSupport {
               return;
             }
             String actor = input.get("actor");
-            if (!java.util.Set.of("user", "admin").contains(actor == null ? "" : actor)) {
+            if (!"user".equals(actor)) {
               String query =
                   exchange
                       .getRequestURI()
@@ -167,9 +167,7 @@ class KakaoLoginIntegrationTest extends ApplicationIntegrationSupport {
               byte[] body =
                   ("<!doctype html><html lang=ko><meta charset=utf-8><title>테스트 로그인 공급자</title><h1>통제된 테스트 로그인</h1><a href=\"/authorize?"
                           + query
-                          + "&amp;actor=user\">테스트 회원</a> <a href=\"/authorize?"
-                          + query
-                          + "&amp;actor=admin\">테스트 관리자</a></html>")
+                          + "&amp;actor=user\">테스트 회원</a></html>")
                       .getBytes(StandardCharsets.UTF_8);
               exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
               exchange.sendResponseHeaders(200, body.length);

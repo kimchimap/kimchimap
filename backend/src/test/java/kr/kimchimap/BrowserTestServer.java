@@ -2,7 +2,7 @@ package kr.kimchimap;
 
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
-import kr.kimchimap.member.service.MemberService;
+import kr.kimchimap.auth.service.AdminAccountService;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
 /** 운영 산출물에 포함하지 않는 임시 저장소·통제된 공급자 실행기. */
@@ -35,9 +35,8 @@ public final class BrowserTestServer extends ApplicationIntegrationSupport {
                 "--app.media.root=" + media,
                 "--app.ingestion.worker-enabled=false",
                 "--app.ingestion.scheduling-enabled=false");
-    var members = app.getBean(MemberService.class);
-    var admin = members.loginWithVerifiedKakaoSubject("test-browser-admin");
-    members.changeSecurity(admin.id(), "ADMIN", "ACTIVE", "통합 브라우저 테스트 관리자", "test-fixture");
+    app.getBean(AdminAccountService.class)
+        .create("browser-admin", "browser-test-password", "test-fixture");
     Runtime.getRuntime()
         .addShutdownHook(
             new Thread(
