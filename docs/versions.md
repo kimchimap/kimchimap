@@ -50,4 +50,4 @@ PostGIS 자체는 ARM64를 지원하지만 선택한 공식 Docker 태그의 man
 
 로컬 기준과 다른 점은 다음과 같다. 운영 JRE는 로컬 도구의 25.0.4.1+1보다 패치가 높은 25.0.5.1+2다. 같은 25 LTS이며 이미지 빌드 안에서 단위 테스트가 이 버전으로 통과했다. 운영 PostgreSQL은 로컬 18.6보다 패치가 높은 18.7이다. PostGIS는 로컬과 같은 3.6.4를 쓴다. PGDG의 현재 저장소에는 3.7.0만 있어 [PGDG 보관 저장소](https://apt-archive.postgresql.org/)의 `trixie-pgdg-archive`에서 3.6.4를 버전 고정으로 설치한다. 3.7로 올리는 것은 로컬 이미지와 함께 따로 결정한다. 통합 테스트는 운영 DB 이미지로 실행하지 않았다.
 
-러너는 `ubuntu-24.04`(AMD64)와 `ubuntu-24.04-arm`(ARM64)을 이름으로 고정했다. 러너에 들어 있는 `docker`, `gh`, `jq`, `curl`, `ssh`의 버전은 GitHub가 관리하며 고정하지 않는다. `sshpass`가 없으면 Ubuntu 저장소에서 설치한다.
+러너는 `ubuntu-24.04`(AMD64)와 `ubuntu-24.04-arm`(ARM64)을 이름으로 고정했다. 러너에 들어 있는 `docker`, `gh`, `jq`, `curl`, `ssh`의 버전은 GitHub가 관리하며 고정하지 않는다.
