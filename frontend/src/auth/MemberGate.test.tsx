@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemberGate } from "./MemberGate";
 import { retrySession, sessionSnapshot } from "./session";
@@ -32,6 +32,34 @@ it("로그인하지 않았으면 내용을 숨기고 로그인 단추를 준다"
     "/login",
   );
   expect(screen.queryByText("회원만 보는 내용")).not.toBeInTheDocument();
+});
+it("관리자 화면에서는 관리자 로그인으로 보내고 돌아올 주소를 함께 넘긴다", async () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "anonymous",
+    member: null,
+  });
+  function Destination() {
+    const location = useLocation();
+    return (
+      <p>
+        {location.pathname} {String(location.state)}
+      </p>
+    );
+  }
+  render(
+    <MemoryRouter initialEntries={["/admin/reports"]}>
+      <Routes>
+        <Route
+          path="/admin/reports"
+          element={<MemberGate admin>관리자만 보는 내용</MemberGate>}
+        />
+        <Route path="/admin/login" element={<Destination />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(screen.queryByText("관리자만 보는 내용")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "관리자 로그인" }));
+  expect(screen.getByText("/admin/login /admin/reports")).toBeInTheDocument();
 });
 it("로그인 확인에 실패하면 로그인하라는 말 대신 다시 시도하게 한다", async () => {
   vi.mocked(sessionSnapshot).mockReturnValue({

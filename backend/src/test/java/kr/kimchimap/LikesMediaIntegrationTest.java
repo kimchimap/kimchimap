@@ -105,7 +105,7 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
     var administrator =
         members.loginWithVerifiedKakaoSubject("test-admin-media-" + UUID.randomUUID());
     members.changeSecurity(administrator.id(), "ADMIN", "ACTIVE", "테스트 관리자 지정", "test-operator");
-    String admin = jwt.issue(sessions.create(members.requireActive(administrator.id())).session());
+    String admin = jwt.issue(signIn(sessions, members.requireActive(administrator.id())).session());
     assertThat(request("GET", "/api/v1/media/" + id + "?original=true", admin).statusCode())
         .isEqualTo(200);
     assertThat(file.headers().firstValue("cache-control")).contains("no-store");

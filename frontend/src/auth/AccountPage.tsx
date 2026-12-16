@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { MemberGate } from "./MemberGate";
-import { logout, withdrawAccount } from "./session";
+import {
+  logout,
+  sessionSnapshot,
+  subscribeSession,
+  withdrawAccount,
+} from "./session";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Notice } from "../ui/Notice";
 import { StatePanel } from "../ui/StatePanel";
@@ -39,6 +44,9 @@ function AccountControls({
 }: {
   onComplete: (action: Action) => void;
 }) {
+  const administrator =
+    useSyncExternalStore(subscribeSession, sessionSnapshot).member?.role ===
+    "ADMIN";
   const [confirmed, setConfirmed] = useState(false);
   const [asking, setAsking] = useState<Action | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
@@ -77,32 +85,42 @@ function AccountControls({
       </section>
       <section>
         <h2>회원 탈퇴</h2>
-        <p>
-          탈퇴하면 모든 기기에서 로그아웃되고 이 계정으로 다시 로그인할 수
-          없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
-          삭제되지 않아요.
-        </p>
-        <p className="field-help">
-          아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
-          요청할지는 출시 전에 정할게요.
-        </p>
-        <label className="check-line">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            disabled={pending !== null}
-            onChange={(event) => setConfirmed(event.target.checked)}
-          />
-          계정을 더 이상 쓸 수 없고, 기존 근거와 검수 이력은 남는다는 걸
-          확인했어요.
-        </label>
-        <button
-          type="button"
-          disabled={!confirmed || pending !== null}
-          onClick={() => setAsking("withdraw")}
-        >
-          {pending === "withdraw" ? "탈퇴 처리 중…" : "회원 탈퇴"}
-        </button>
+        {administrator ? (
+          <p>
+            관리자 계정은 여기서 탈퇴할 수 없어요. 더 쓰지 않으면 서버에서
+            계정을 정지해 주세요.
+          </p>
+        ) : (
+          <>
+            {" "}
+            <p>
+              탈퇴하면 모든 기기에서 로그아웃되고 이 계정으로 다시 로그인할 수
+              없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
+              삭제되지 않아요.
+            </p>
+            <p className="field-help">
+              아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
+              요청할지는 출시 전에 정할게요.
+            </p>
+            <label className="check-line">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={pending !== null}
+                onChange={(event) => setConfirmed(event.target.checked)}
+              />
+              계정을 더 이상 쓸 수 없고, 기존 근거와 검수 이력은 남는다는 걸
+              확인했어요.
+            </label>
+            <button
+              type="button"
+              disabled={!confirmed || pending !== null}
+              onClick={() => setAsking("withdraw")}
+            >
+              {pending === "withdraw" ? "탈퇴 처리 중…" : "회원 탈퇴"}
+            </button>
+          </>
+        )}
       </section>
       {error && (
         <Notice tone="error" role="alert">

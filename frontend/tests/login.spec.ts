@@ -65,6 +65,9 @@ test("좁은 화면에서는 회원 메뉴를 단추 하나로 접고 키보드�
   page,
 }) => {
   await signIn(page, "ADMIN");
+  await page.route("**/api/v1/information-reports?*", (route) =>
+    route.fulfill({ json: { items: [], totalCount: 0 } }),
+  );
   await page.goto("/account");
   const nav = page.getByRole("navigation", { name: "회원 메뉴" });
   const toggle = nav.getByRole("button", { name: "메뉴", exact: true });

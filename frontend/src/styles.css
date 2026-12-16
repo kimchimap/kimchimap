@@ -51,6 +51,9 @@ body {
   flex-direction: column;
   min-height: 100dvh;
 }
+.public-shell {
+  display: contents;
+}
 a {
   color: inherit;
   text-decoration-color: #b9bec6;
@@ -1350,6 +1353,57 @@ main > .text-button {
 .report-form [aria-invalid="true"]:not([type="checkbox"]):not([type="file"]) {
   background-color: var(--pepper-pale);
 }
+/* 관리자 로그인 */
+.admin-login {
+  max-width: 400px;
+}
+.admin-login-help {
+  margin: 20px 0 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+.otp-link {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-block: 24px;
+  padding: 20px;
+  background: var(--fill);
+  border-radius: 24px;
+}
+.otp-link h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.otp-link p {
+  margin: 8px 0;
+  font-size: 15px;
+}
+.otp-link .otp-key {
+  font-size: 16px;
+  font-weight: 600;
+}
+.otp-link button,
+.otp-link .button {
+  min-width: 160px;
+  background: var(--surface);
+}
+.otp-link button:hover,
+.otp-link .button:hover {
+  background: var(--fill-press);
+}
+.otp-qr {
+  flex: none;
+  width: 200px;
+  background: white;
+  border-radius: 12px;
+}
+.otp-link .otp-open {
+  display: none;
+}
 .form-subject p {
   margin: 0;
   color: var(--ink-soft);
@@ -1564,6 +1618,18 @@ main > .text-button {
 }
 
 @media (max-width: 640px) {
+  .otp-link {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .otp-qr {
+    align-self: center;
+  }
+  .otp-link .otp-open {
+    display: flex;
+    margin-bottom: 12px;
+  }
   :root {
     --header-height: 52px;
   }

@@ -272,3 +272,46 @@ it("로그아웃 뒤 남은 보호 요청은 쿠키로 세션을 다시 갱신�
   ).rejects.toMatchObject({ status: 401 });
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("관리자로 로그인하면 앞선 회원 자료를 비우고 새 세션으로 바꾼다", async () => {
+  const fetch = server();
+  vi.stubGlobal("fetch", fetch);
+  const clearCache = vi.fn();
+  disconnect = session.connectSession(clearCache);
+  await session.restoreSession();
+  fetch.mockClear();
+  await session.adoptSession(async () => {
+    await session.refreshSession();
+  });
+  expect(clearCache).toHaveBeenCalledTimes(1);
+  expect(session.sessionSnapshot().status).toBe("authenticated");
+  expect(
+    fetch.mock.calls.filter(([url]) => url.endsWith("/members/me")),
+  ).toHaveLength(1);
+});
+
+it("로그인이 거절되면 지금 로그인 상태를 그대로 둔다", async () => {
+  vi.stubGlobal("fetch", server());
+  await session.restoreSession();
+  await expect(
+    session.adoptSession(() => Promise.reject(new Error("거절"))),
+  ).rejects.toThrow("거절");
+  expect(session.sessionSnapshot().status).toBe("authenticated");
+});
+
+it("쿠키 요청이 거절되면 서버 오류 코드를 전한다", async () => {
+  const fetch = server();
+  vi.stubGlobal("fetch", fetch);
+  fetch.mockImplementationOnce(() =>
+    Promise.resolve(json({ token: "test-csrf", headerName: "X-CSRF-TOKEN" })),
+  );
+  fetch.mockImplementationOnce((_url, options) => {
+    const headers = new Headers(options?.headers);
+    expect(headers.get("X-CSRF-TOKEN")).toBe("test-csrf");
+    expect(options?.body).toBe('{"code":"123456"}');
+    return Promise.resolve(json({ code: "ADMIN_CODE_INVALID" }, 401));
+  });
+  await expect(
+    session.postWithCsrf("/api/v1/auth/admin/code", { code: "123456" }),
+  ).rejects.toMatchObject({ status: 401, code: "ADMIN_CODE_INVALID" });
+});

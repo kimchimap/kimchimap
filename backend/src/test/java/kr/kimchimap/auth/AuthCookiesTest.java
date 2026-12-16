@@ -26,7 +26,7 @@ class AuthCookiesTest {
     cookies.set(
         response,
         new SessionService.Issued(
-            new ActiveSession(UUID.randomUUID(), UUID.randomUUID(), 0, now.plusSeconds(600)),
+            new ActiveSession(UUID.randomUUID(), UUID.randomUUID(), 0, now.plusSeconds(600), false),
             "test-token"));
     String header = response.getHeader("Set-Cookie");
     assertThat(header)

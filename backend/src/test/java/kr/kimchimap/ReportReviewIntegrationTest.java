@@ -626,7 +626,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(
-        member.id(), jwt.issue(sessions.create(members.requireActive(member.id())).session()));
+        member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));
   }
 
   private UUID restaurant() {

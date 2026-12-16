@@ -5,6 +5,7 @@
 #   deploy.sh rollback <api|web|db>
 #   deploy.sh cleanup
 #   deploy.sh status
+#   deploy.sh admin <create|password|reset-otp|suspend|activate> <관리자 아이디>
 #
 # deploy는 표준 입력으로 "이름=base64(값)" 줄을 받아 서버의 권한 600 파일에 보관한다.
 # 비밀값은 명령 인자와 출력에 쓰지 않는다.
@@ -28,7 +29,7 @@ PRUNE_SHARED="${PRUNE_SHARED:-1}"
 SERVICES="db api web"
 PROVIDED_REQUIRED="GHCR_USERNAME GHCR_TOKEN DB_PASSWORD REDIS_PASSWORD PUBLIC_ORIGIN KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET"
 PROVIDED_OPTIONAL="DISCORD_OPS_WEBHOOK_URL DISCORD_ERROR_WEBHOOK_URL"
-GENERATED="MIGRATOR_PASSWORD APP_PASSWORD SEARCH_CURSOR_SECRET JWT_KEY_ID"
+GENERATED="MIGRATOR_PASSWORD APP_PASSWORD SEARCH_CURSOR_SECRET OTP_ENCRYPTION_KEY JWT_KEY_ID"
 DOCKER=(docker)
 LOCK_HELD=0
 LOGGED_IN=0
@@ -456,6 +457,31 @@ command_status() {
   done
 }
 
+# 가입 화면이 없는 관리자 계정을 DB에 넣고 고친다. 비밀번호는 화면과 명령 인자에 남기지 않고 표준 입력으로 넘긴다.
+command_admin() {
+  local action="${1:-}" login="${2:-}" password="" again=""
+  case "$action" in
+    create | password)
+      [ -t 0 ] || fail "비밀번호를 직접 입력할 수 있는 터미널에서 실행하세요."
+      read -rsp "관리자 비밀번호(12자 이상): " password; printf '\n'
+      read -rsp "한 번 더 입력: " again; printf '\n'
+      [ "$password" = "$again" ] || fail "두 비밀번호가 다릅니다."
+      ;;
+    reset-otp | suspend | activate) ;;
+    *) fail "관리자 명령은 create, password, reset-otp, suspend, activate입니다." ;;
+  esac
+  [ -n "$login" ] || fail "관리자 아이디를 지정하세요."
+  prepare_directories
+  acquire_lock
+  find_docker
+  [ -n "$(compose ps -q db 2>/dev/null)" ] || fail "먼저 서비스를 배포하세요."
+  printf '%s\n' "$password" | compose run --rm -T --no-deps \
+    -e DISCORD_OPS_WEBHOOK_URL= -e DISCORD_ERROR_WEBHOOK_URL= api \
+    "--app.admin.command=$action" "--app.admin.login-id=$login" \
+    --app.ingestion.worker-enabled=false --spring.main.banner-mode=off --logging.level.root=off \
+    || fail "관리자 계정을 처리하지 못했습니다: $action $login"
+}
+
 main() {
   local command="${1:-}"
   [ $# -gt 0 ] && shift
@@ -464,7 +490,8 @@ main() {
     rollback) command_rollback "$@" ;;
     cleanup) prepare_directories; acquire_lock; find_docker; cleanup_images ;;
     status) command_status ;;
-    *) fail "사용법: deploy.sh deploy|rollback|cleanup|status (docs/deployment.md 참고)" ;;
+    admin) command_admin "$@" ;;
+    *) fail "사용법: deploy.sh deploy|rollback|cleanup|status|admin (docs/deployment.md 참고)" ;;
   esac
 }
 

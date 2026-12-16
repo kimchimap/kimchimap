@@ -47,6 +47,22 @@ it("확인하지 않은 회원 탈퇴를 차단하고 팝업에서 한 번 더 �
   );
   expect(withdrawAccount).toHaveBeenCalledTimes(1);
 });
+it("관리자 계정에는 탈퇴 대신 서버에서 정지하라고 알리고 로그아웃은 그대로 둔다", () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "authenticated",
+    member: { id: "test-admin", role: "ADMIN" },
+  });
+  show();
+  expect(
+    screen.getByText(/관리자 계정은 여기서 탈퇴할 수 없어요/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "회원 탈퇴" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "모든 기기에서 로그아웃" }),
+  ).toBeEnabled();
+});
 it("팝업에서 그만두면 탈퇴를 요청하지 않고 누른 단추로 초점을 돌려준다", async () => {
   show();
   const user = userEvent.setup();

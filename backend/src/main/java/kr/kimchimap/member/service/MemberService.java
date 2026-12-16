@@ -1,5 +1,6 @@
 package kr.kimchimap.member.service;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import kr.kimchimap.global.web.ApiException;
@@ -29,6 +30,20 @@ public class MemberService {
     if (registration.created())
       events.publishEvent(new MemberChange(MemberChange.Kind.JOINED, registration.member().id()));
     return active(registration.member());
+  }
+
+  @Transactional
+  public MemberIdentity createAdministrator(String loginId, String actor) {
+    if (loginId == null || !loginId.matches("[a-z0-9][a-z0-9._-]{3,39}"))
+      throw new IllegalArgumentException("관리자 아이디는 영문 소문자, 숫자, 점, 밑줄, 붙임표로 4~40자여야 합니다.");
+    return repository
+        .createAdministrator(loginId, actor)
+        .orElseThrow(() -> new IllegalArgumentException("이미 있는 관리자 아이디입니다."));
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<MemberIdentity> findAdministrator(String loginId) {
+    return repository.findAdministrator(loginId);
   }
 
   @Transactional(readOnly = true)
