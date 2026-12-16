@@ -39,3 +39,5 @@ PR #14~#23을 dev에 병합했다. 최근 병합 기준은 9905250acfda53edf386f
 2026-12-15 후속 작업에서 쓰이지 않는 자원의 주기 삭제를 넓혔다. [작업 결과](../completed/unused-resource-cleanup.md)와 [보존 결정](../../decisions/0019-unused-resource-retention.md)에 대상·기간·남은 결정을 기록했다.
 
 2026-12-16 후속 작업에서 지도 핀을 재료별로 나눴다. [작업 결과](../completed/ingredient-markers.md)와 [재료별 지도 핀 결정](../../decisions/0020-ingredient-markers.md)에 응답 필드·대표 품목 규칙·남은 결정을 기록했다.
+
+2026-12-16 후속 작업에서 회원 화면을 새 디자인대로 고쳤다. [작업 결과](../completed/member-screens.md)와 [회원 화면 결정](../../decisions/0022-member-screens.md)에 범위·남은 결정을 기록했다. 관리자 화면 본문은 다음 작업이다.
