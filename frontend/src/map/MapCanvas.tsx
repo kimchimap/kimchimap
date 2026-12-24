@@ -14,16 +14,15 @@ export function MapCanvas({
   selected,
   onBounds,
   onSelect,
-  onPick,
-  pickedLocation,
+  picked,
 }: {
   center: Center;
   items: RestaurantItem[];
   selected: string;
   onBounds: (bounds: Bounds) => void;
   onSelect: (id: string) => void;
-  onPick?: (point: Center) => void;
-  pickedLocation?: Center | undefined;
+  /** 검색 결과에서 고른, 아직 지도에 없는 가게. 그 자리에만 핀을 세운다. */
+  picked?: (Center & { name: string }) | undefined;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const [instance, setInstance] = useState<{ map: KakaoMap; sdk: KakaoMaps }>();
@@ -32,7 +31,6 @@ export function MapCanvas({
   const initial = useRef(center);
   const notifyBounds = useEffectEvent(onBounds);
   const select = useEffectEvent(onSelect);
-  const pick = useEffectEvent((point: Center) => onPick?.(point));
   const key = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY ?? "";
   useEffect(() => {
     let cancelled = false;
@@ -53,16 +51,6 @@ export function MapCanvas({
           clearTimeout(timer);
           timer = window.setTimeout(() => notifyBounds(boundsOf(map)), 300);
         };
-        const click = (event?: {
-          latLng: { getLat(): number; getLng(): number };
-        }) => {
-          if (event)
-            pick({
-              latitude: event.latLng.getLat(),
-              longitude: event.latLng.getLng(),
-            });
-        };
-        sdk.event.addListener(map, "click", click);
         sdk.event.addListener(map, "dragend", idle);
         sdk.event.addListener(map, "zoom_changed", idle);
         const resize = new ResizeObserver(() => {
@@ -74,7 +62,6 @@ export function MapCanvas({
         release = () => {
           clearTimeout(timer);
           resize.disconnect();
-          sdk.event.removeListener(map, "click", click);
           sdk.event.removeListener(map, "dragend", idle);
           sdk.event.removeListener(map, "zoom_changed", idle);
           element.replaceChildren();
@@ -136,20 +123,17 @@ export function MapCanvas({
     return () => instance.map.setCenter(previous);
   }, [instance, selected, items]);
   useEffect(() => {
-    if (!instance || !pickedLocation) return;
+    if (!instance || !picked) return;
     const marker = new instance.sdk.Marker({
       map: instance.map,
-      position: new instance.sdk.LatLng(
-        pickedLocation.latitude,
-        pickedLocation.longitude,
-      ),
-      title: "제보할 위치",
+      position: new instance.sdk.LatLng(picked.latitude, picked.longitude),
+      title: `검색한 가게 ${picked.name}`,
       clickable: false,
       image: markerImage(instance.sdk, "picked"),
     });
     marker.setZIndex(20);
     return () => marker.setMap(null);
-  }, [instance, pickedLocation]);
+  }, [instance, picked]);
   return (
     <section className="map-pane" aria-label="가게 지도">
       <div ref={node} className="map-surface" aria-label="카카오 지도" />
@@ -192,14 +176,6 @@ export function MapCanvas({
       )}
       {instance && status === "ready" && (
         <div className="map-zoom" aria-label="지도 확대·축소">
-          <button
-            onClick={() => {
-              const point = instance.map.getCenter();
-              onPick?.({ latitude: point.getLat(), longitude: point.getLng() });
-            }}
-          >
-            지도 중심 위치 선택
-          </button>
           <button
             aria-label="지도 확대"
             onClick={() =>

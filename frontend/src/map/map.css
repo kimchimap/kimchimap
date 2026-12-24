@@ -84,22 +84,23 @@
   padding: 0;
   list-style: none;
 }
-.region-results li {
+.region-results li > button {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.region-results li > button:first-child {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   padding-inline: 8px;
   background: none;
   text-align: left;
 }
-.region-results li > button:first-child:hover {
+.region-results li > button > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.region-results li > button:hover {
   background: var(--fill);
 }
-.region-results .place-action {
+.region-results .place-tag {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -111,13 +112,6 @@
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
-}
-.region-results a.place-action {
-  background: var(--fill);
-  color: var(--ink);
-}
-.region-results .place-action:hover {
-  background: var(--fill-press);
 }
 .region-results small {
   display: block;
@@ -236,8 +230,17 @@
   border-radius: 16px;
   font-size: 14px;
 }
+.location-notice h2 {
+  margin: 0;
+  font-size: 17px;
+}
 .location-notice p {
   margin: 0 0 12px;
+}
+.location-notice .place-address {
+  margin: 2px 0 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 .location-notice a {
   display: inline-flex;
@@ -659,6 +662,19 @@
       calc(100% - 140px - var(--drag, 0px)),
       calc(100% - 140px)
     );
+  }
+  /* 검색한 가게를 골랐을 때는 지도에 선 핀이 보이도록 안내를 줄이고 목록을 낮춘다. */
+  .location-notice .place-note {
+    display: none;
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .map-pane {
+    height: calc(100% - 116px);
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .map-legend {
+    display: none;
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .results-sheet {
+    height: clamp(140px, calc(140px - var(--drag, 0px)), calc(100% - 140px));
   }
   .sheet-handle {
     display: grid;

@@ -59,9 +59,17 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   );
   await login(page, true);
   const name = `테스트 가상 김치 가게 ${crypto.randomUUID().slice(0, 8)}`;
-  await page.goto("/reports/new?latitude=37.5665&longitude=126.978");
-  await page.getByLabel("가게 이름").fill(name);
-  await page.getByLabel("가게 주소").fill("테스트 서울 가상 주소");
+  // 새 가게는 지도에서 검색해 고른 가게로만 제보한다. 실제 카카오 검색 대신 고른 결과가 담긴 주소로 들어간다.
+  const place = new URLSearchParams({
+    placeId: `${Date.now()}${Math.floor(Math.random() * 1000)}`,
+    name,
+    address: "테스트 서울 가상 주소",
+    latitude: "37.5665",
+    longitude: "126.978",
+  });
+  await page.goto(`/reports/new?${place}`);
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByLabel("가게 이름")).toHaveCount(0);
   await page.getByLabel("메뉴 또는 제공 품목 이름").fill("테스트 반찬 김치");
   await page
     .getByLabel("표시판을 실제 확인한 날짜")

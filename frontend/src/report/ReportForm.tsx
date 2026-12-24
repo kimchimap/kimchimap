@@ -37,12 +37,6 @@ function today() {
 // 열쇠는 오류가 난 칸의 id다. 적힌 순서가 화면 순서이며 첫 칸으로 초점을 옮긴다.
 function validate(draft: Submission): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (draft.newRestaurant) {
-    if (!draft.newRestaurant.name.trim())
-      errors["new-restaurant-name"] = "가게 이름을 적어 주세요.";
-    if (!draft.newRestaurant.address.trim())
-      errors["new-restaurant-address"] = "가게 주소를 적어 주세요.";
-  }
   if (!draft.scopeName.trim())
     errors["report-name"] = "메뉴나 품목 이름을 적어 주세요.";
   if (!draft.observedOn)
@@ -87,13 +81,11 @@ function claimErrors(errors: Record<string, string>, index: number) {
 export function ReportForm({
   restaurantId,
   existing,
-  location,
   place,
   onSaved,
 }: {
   restaurantId?: string;
-  location?: { latitude: number; longitude: number };
-  /** 검색으로 고른 가게. 이름과 주소를 제보자가 적지 않는다. */
+  /** 검색으로 고른 가게. 새 가게는 이 길로만 제보하고 이름과 주소를 제보자가 적지 않는다. */
   place?: SearchedPlace;
   existing?: Report;
   onSaved?: () => void;
@@ -103,18 +95,7 @@ export function ReportForm({
   const [draft, setDraft] = useState<Submission>(
     () =>
       existing?.submission ?? {
-        ...(restaurantId
-          ? { restaurantId }
-          : place
-            ? { newRestaurant: place }
-            : {
-                newRestaurant: {
-                  name: "",
-                  address: "",
-                  latitude: location?.latitude ?? 0,
-                  longitude: location?.longitude ?? 0,
-                },
-              }),
+        ...(restaurantId ? { restaurantId } : { newRestaurant: place! }),
         scopeName: "",
         usage: "SIDE_DISH",
         observedOn: "",
@@ -215,13 +196,6 @@ export function ReportForm({
   const ingredients = catalogs.data.ingredients.filter((item) =>
     isKimchiIngredient(item.id),
   );
-  const setRestaurant = (
-    change: Partial<NonNullable<Submission["newRestaurant"]>>,
-  ) =>
-    setDraft({
-      ...draft,
-      newRestaurant: { ...draft.newRestaurant!, ...change },
-    });
   return (
     <form
       className="report-form"
@@ -253,46 +227,6 @@ export function ReportForm({
             카카오맵에서 이 가게 보기
           </a>
         </div>
-      ) : draft.newRestaurant ? (
-        <fieldset disabled={busy}>
-          <legend>새 가게 정보</legend>
-          <dl className="picked-location">
-            <dt>고른 위치</dt>
-            <dd>
-              위도 {draft.newRestaurant.latitude?.toFixed(5)}, 경도{" "}
-              {draft.newRestaurant.longitude?.toFixed(5)}
-            </dd>
-          </dl>
-          <p className="field-help">
-            관리자가 위치와 표시판을 확인하고 승인하면 지도에 올라가요.
-          </p>
-          <TextField
-            id="new-restaurant-name"
-            label="가게 이름"
-            aria-required="true"
-            maxLength={200}
-            value={draft.newRestaurant.name}
-            error={errors["new-restaurant-name"]}
-            onChange={(e) => setRestaurant({ name: e.target.value })}
-          />
-          <TextField
-            id="new-restaurant-address"
-            label="가게 주소"
-            aria-required="true"
-            maxLength={500}
-            value={draft.newRestaurant.address}
-            error={errors["new-restaurant-address"]}
-            onChange={(e) => setRestaurant({ address: e.target.value })}
-          />
-          <TextField
-            id="new-restaurant-phone"
-            label="가게 전화번호 (선택)"
-            type="tel"
-            maxLength={64}
-            value={draft.newRestaurant.phone ?? ""}
-            onChange={(e) => setRestaurant({ phone: e.target.value })}
-          />
-        </fieldset>
       ) : (
         !existing && (
           <div className="form-subject">

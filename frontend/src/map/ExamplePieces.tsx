@@ -35,21 +35,21 @@ export function ExampleShop() {
   );
 }
 
-export function ExampleSearch() {
+// 검색 결과에서 고른 가게에 뜨는 안내다. 소개에서는 지도에 서는 핀도 함께 보여 준다.
+export function ExampleSearch({ pin = false }: { pin?: boolean }) {
   return (
-    <ul className="example-search">
-      <li>
+    <div className="example-search">
+      {pin && (
+        <img src={markerSource("picked")} alt="" width="40" height="48" />
+      )}
+      <div>
+        <strong>예시 손두부집</strong>
+        <small>서울 중구 예시로 34</small>
         <span>
-          예시 김치찌개집<small>서울 중구 예시로 12</small>
+          <b>이 가게 제보하기</b>
+          <i>선택 취소</i>
         </span>
-        <b className="is-known">원산지 보기</b>
-      </li>
-      <li>
-        <span>
-          예시 손두부집<small>서울 중구 예시로 34</small>
-        </span>
-        <b>이 가게 제보하기</b>
-      </li>
-    </ul>
+      </div>
+    </div>
   );
 }

@@ -88,7 +88,16 @@ function show() {
     ),
   );
 }
-function showForm(path = "/reports/new?latitude=37.5665&longitude=126.978") {
+// 새 가게는 지도에서 검색해 고른 가게로만 제보한다.
+const searchedPlace = {
+  placeId: "12345",
+  name: "가상 테스트 & 보쌈",
+  address: "서울 테스트구 테스트로 2",
+  latitude: 37.51,
+  longitude: 127.01,
+  phone: "02-123-4567",
+};
+function showForm(path = placeReportPath(searchedPlace)) {
   return render(
     withClient(
       <TestRouter initialEntries={[path]}>
@@ -255,13 +264,14 @@ describe("제보 접근과 원산지 입력", () => {
 describe("원산지 제보 작성", () => {
   beforeEach(() => vi.mocked(sessionSnapshot).mockReturnValue(member));
 
-  it("새 위치 제보는 기존 가게 조회 없이 가게 정보와 사진 입력을 제공한다", async () => {
+  it("검색으로 고른 새 가게 제보는 기존 가게 조회 없이 가게 요약과 사진 입력을 제공한다", async () => {
     showForm();
-    expect(await screen.findByLabelText("가게 이름")).toBeInTheDocument();
-    expect(screen.getByLabelText("가게 주소")).toBeInTheDocument();
     expect(
-      screen.getByText("위도 37.56650, 경도 126.97800"),
+      await screen.findByRole("heading", { name: "가상 테스트 & 보쌈" }),
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText("가게 이름")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("가게 주소")).not.toBeInTheDocument();
+    expect(screen.queryByText(/위도/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("사진 고르기")).toBeInTheDocument();
     expect(screen.queryByLabelText("기존 품목 선택")).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "배추" })).toBeInTheDocument();
@@ -276,15 +286,8 @@ describe("원산지 제보 작성", () => {
   });
   it("검색으로 고른 가게는 이름과 주소를 적는 칸 없이 그대로 보낸다", async () => {
     vi.mocked(sendReport).mockResolvedValue({ id: "test-created" });
-    const place = {
-      placeId: "12345",
-      name: "가상 테스트 & 보쌈",
-      address: "서울 테스트구 테스트로 2",
-      latitude: 37.51,
-      longitude: 127.01,
-      phone: "02-123-4567",
-    };
-    showForm(placeReportPath(place));
+    const place = searchedPlace;
+    showForm();
     const user = userEvent.setup();
     expect(
       await screen.findByRole("heading", { name: "가상 테스트 & 보쌈" }),
@@ -351,16 +354,12 @@ describe("원산지 제보 작성", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "제보 제출" }));
     expect(sendReport).not.toHaveBeenCalled();
-    const name = screen.getByLabelText("가게 이름");
+    // 가게 이름과 주소는 적는 칸이 없으므로 첫 칸은 메뉴 이름이다.
+    const name = screen.getByLabelText("메뉴 또는 제공 품목 이름");
     expect(name).toHaveFocus();
     expect(name).toBeInvalid();
-    expect(name).toHaveAccessibleDescription("가게 이름을 적어 주세요.");
-    expect(screen.getByLabelText("가게 주소")).toHaveAccessibleDescription(
-      "가게 주소를 적어 주세요.",
-    );
-    expect(
-      screen.getByLabelText("메뉴 또는 제공 품목 이름"),
-    ).toHaveAccessibleDescription("메뉴나 품목 이름을 적어 주세요.");
+    expect(name).toHaveAccessibleDescription("메뉴나 품목 이름을 적어 주세요.");
+    expect(screen.queryByText("가게 이름을 적어 주세요.")).toBeNull();
     expect(
       screen.getByLabelText("표시판을 실제 확인한 날짜"),
     ).toHaveAccessibleDescription("표시판을 확인한 날짜를 골라 주세요.");
@@ -382,21 +381,16 @@ describe("원산지 제보 작성", () => {
       ),
     ).toBeInTheDocument();
     // 칸을 채우면 그 칸의 오류만 사라진다.
-    await user.type(name, "가상 테스트 가게");
+    await user.type(name, "배추김치");
     expect(name).not.toBeInvalid();
-    expect(screen.getByLabelText("가게 주소")).toBeInvalid();
+    expect(screen.getByLabelText("표시판 원문")).toBeInvalid();
   });
   it("혼합은 두 개 이상 골라야 하고 미확인을 국내산으로 바꿔 보내지 않는다", async () => {
     vi.mocked(sendReport).mockResolvedValue({ id: "test-created" });
     showForm();
     const user = userEvent.setup();
     await user.type(
-      await screen.findByLabelText("가게 이름"),
-      "가상 테스트 가게",
-    );
-    await user.type(screen.getByLabelText("가게 주소"), "테스트 주소");
-    await user.type(
-      screen.getByLabelText("메뉴 또는 제공 품목 이름"),
+      await screen.findByLabelText("메뉴 또는 제공 품목 이름"),
       "배추김치",
     );
     await user.type(
@@ -432,11 +426,7 @@ describe("원산지 제보 작성", () => {
       "/api/v1/reports",
       "POST",
       expect.objectContaining({
-        newRestaurant: expect.objectContaining({
-          name: "가상 테스트 가게",
-          latitude: 37.5665,
-          longitude: 126.978,
-        }),
+        newRestaurant: searchedPlace,
         claims: [
           expect.objectContaining({
             ingredientId: cabbage,
@@ -455,12 +445,7 @@ describe("원산지 제보 작성", () => {
     showForm();
     const user = userEvent.setup();
     await user.type(
-      await screen.findByLabelText("가게 이름"),
-      "가상 테스트 가게",
-    );
-    await user.type(screen.getByLabelText("가게 주소"), "테스트 주소");
-    await user.type(
-      screen.getByLabelText("메뉴 또는 제공 품목 이름"),
+      await screen.findByLabelText("메뉴 또는 제공 품목 이름"),
       "배추김치",
     );
     await user.type(
@@ -484,14 +469,16 @@ describe("원산지 제보 작성", () => {
       "요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.",
     );
     expect(alert.nextElementSibling).toBe(submit);
-    expect(screen.getByLabelText("가게 이름")).toHaveValue("가상 테스트 가게");
+    expect(screen.getByLabelText("메뉴 또는 제공 품목 이름")).toHaveValue(
+      "배추김치",
+    );
   });
   it("적은 내용이 있으면 다른 화면으로 가기 전에 묻고, 계속 작성을 고르면 남는다", async () => {
     showForm();
     const user = userEvent.setup();
     await user.type(
-      await screen.findByLabelText("가게 이름"),
-      "가상 테스트 가게",
+      await screen.findByLabelText("메뉴 또는 제공 품목 이름"),
+      "배추김치",
     );
     await user.click(screen.getByRole("link", { name: "다른 화면" }));
     const dialog = screen.getByRole("dialog", {
@@ -502,19 +489,36 @@ describe("원산지 제보 작성", () => {
     );
     await user.click(within(dialog).getByRole("button", { name: "계속 작성" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("가게 이름")).toHaveValue("가상 테스트 가게");
+    expect(screen.getByLabelText("메뉴 또는 제공 품목 이름")).toHaveValue(
+      "배추김치",
+    );
   });
   it("아무것도 적지 않았으면 묻지 않고 보낸다", async () => {
     showForm();
-    await screen.findByLabelText("가게 이름");
+    await screen.findByLabelText("메뉴 또는 제공 품목 이름");
     await userEvent
       .setup()
       .click(screen.getByRole("link", { name: "다른 화면" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
-  it("범위 밖 제보 좌표는 새 가게 양식을 열지 않고 지도로 보낸다", () => {
-    showForm("/reports/new?latitude=126.978&longitude=37.5665");
+  it("위치만 담긴 주소로는 새 가게 양식을 열지 않고 지도에서 검색하게 한다", () => {
+    showForm("/reports/new?latitude=37.5665&longitude=126.978");
     expect(screen.queryByLabelText("가게 이름")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "제보 제출" })).toBeNull();
+    expect(
+      screen.getByText("제보할 가게를 먼저 골라 주세요"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "지도 화면에서 가게 이름을 검색해 고른 뒤 이 가게 제보하기를 누르면 돼요.",
+      ),
+    ).toBeInTheDocument();
+  });
+  it("범위 밖 좌표가 담긴 가게는 새 가게 양식을 열지 않고 지도로 보낸다", () => {
+    showForm(
+      placeReportPath({ ...searchedPlace, latitude: 127.01, longitude: 37.51 }),
+    );
+    expect(screen.queryByRole("button", { name: "제보 제출" })).toBeNull();
     expect(
       screen.getByText("제보할 가게를 먼저 골라 주세요"),
     ).toBeInTheDocument();
@@ -690,6 +694,31 @@ describe("내 제보 상세", () => {
       "false",
     );
     vi.unstubAllGlobals();
+  });
+  it("위치만 골라 접수한 예전 제보는 고치기 대신 다시 제보하라고 안내하고 철회는 남긴다", async () => {
+    const legacy = report("PENDING", { restaurantId: undefined as never });
+    showDetail({
+      ...legacy,
+      submission: {
+        ...legacy.submission!,
+        restaurantId: undefined as never,
+        newRestaurant: {
+          name: "가상 테스트 가게",
+          address: "테스트 주소",
+          latitude: 37.5665,
+          longitude: 126.978,
+        } as never,
+      },
+    });
+    expect(
+      await screen.findByText(
+        "지도에서 위치만 골라 접수한 예전 제보는 고칠 수 없어요. 철회한 뒤 가게를 검색해 다시 제보해 주세요.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "제보 고치기" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("철회 사유")).toBeInTheDocument();
   });
   it("제보를 불러오지 못하면 다시 시도할 수 있다", async () => {
     vi.mocked(sessionSnapshot).mockReturnValue(member);

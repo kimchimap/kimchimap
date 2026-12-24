@@ -5,24 +5,41 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MapPage } from "./MapPage";
+import { readPlace } from "../report/place";
 import { searchRestaurants } from "./api";
 vi.mock("./api", () => ({ searchRestaurants: vi.fn() }));
 vi.mock("./MapCanvas", () => ({
-  MapCanvas: ({
-    onPick,
-  }: {
-    onPick: (point: { latitude: number; longitude: number }) => void;
-  }) => (
-    <button onClick={() => onPick({ latitude: 37.5665, longitude: 126.978 })}>
-      테스트 위치 선택
-    </button>
+  MapCanvas: ({ picked }: { picked?: { name: string } }) => (
+    <p>테스트 지도 핀 {picked ? picked.name : "없음"}</p>
   ),
 }));
+const searched = {
+  placeId: "202",
+  name: "가상 테스트 보쌈",
+  address: "서울 테스트구 테스트로 2",
+  latitude: 37.51,
+  longitude: 127.01,
+};
+// 실제 검색 상자는 그대로 두고, 카카오 검색 결과에서 가게를 고른 순간만 대신한다.
+vi.mock("./RegionSearch", async (original) => {
+  const { RegionSearch } = await original<typeof import("./RegionSearch")>();
+  return {
+    RegionSearch: (props: Parameters<typeof RegionSearch>[0]) => (
+      <>
+        <RegionSearch {...props} />
+        <button onClick={() => props.onPlace(searched)}>
+          테스트 검색 결과 고르기
+        </button>
+      </>
+    ),
+  };
+});
 vi.mock("../restaurant/RestaurantDetail", () => ({
   RestaurantDetail: ({ id }: { id: string }) => <h1>테스트 상세 {id}</h1>,
 }));
@@ -186,19 +203,33 @@ it("세 김치 필터는 같은 품목의 국내산 조건으로만 요청한다
     );
   }
 });
-it("지도에서 선택한 위치를 신규 제보 경로로 전달한다", async () => {
+it("검색 결과에서 고른 가게만 지도에 핀으로 세우고 그 가게를 제보 경로로 전달한다", async () => {
   vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
   show();
+  expect(screen.getByText("테스트 지도 핀 없음")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "검색한 가게" }),
+  ).not.toBeInTheDocument();
   await userEvent.click(
-    screen.getByRole("button", { name: "테스트 위치 선택" }),
+    screen.getByRole("button", { name: "테스트 검색 결과 고르기" }),
   );
   expect(
-    screen.getByRole("link", { name: "이 위치 제보하기" }),
-  ).toHaveAttribute("href", "/reports/new?latitude=37.5665&longitude=126.978");
-  await userEvent.click(screen.getByRole("button", { name: "위치 선택 취소" }));
+    screen.getByText("테스트 지도 핀 가상 테스트 보쌈"),
+  ).toBeInTheDocument();
+  const panel = within(screen.getByRole("region", { name: "검색한 가게" }));
   expect(
-    screen.queryByRole("link", { name: "이 위치 제보하기" }),
+    panel.getByRole("heading", { name: "가상 테스트 보쌈" }),
+  ).toBeInTheDocument();
+  expect(panel.getByText("서울 테스트구 테스트로 2")).toBeInTheDocument();
+  const href = panel
+    .getByRole("link", { name: "이 가게 제보하기" })
+    .getAttribute("href")!;
+  expect(readPlace(new URLSearchParams(href.split("?")[1]))).toEqual(searched);
+  await userEvent.click(panel.getByRole("button", { name: "선택 취소" }));
+  expect(
+    screen.queryByRole("link", { name: "이 가게 제보하기" }),
   ).not.toBeInTheDocument();
+  expect(screen.getByText("테스트 지도 핀 없음")).toBeInTheDocument();
 });
 
 it("재료를 바꿔도 근거와 관찰일을 유지하며 각각 해제할 수 있다", async () => {
@@ -270,7 +301,7 @@ it("지도 영역을 얻기 전에는 기본 반경을 사용하고 반경 모�
   );
 });
 
-it("다른 지역으로 이동하면 이전 업소 상세와 제보 위치를 해제한다", async () => {
+it("다른 지역으로 이동하면 이전 업소 상세와 검색한 가게 선택을 해제한다", async () => {
   vi.mocked(searchRestaurants).mockResolvedValue({
     items: [{ id: "test-old", name: "가상 테스트 가게" }],
   });
@@ -283,10 +314,15 @@ it("다른 지역으로 이동하면 이전 업소 상세와 제보 위치를 �
   expect(
     screen.queryByRole("heading", { name: /테스트 상세/ }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "테스트 위치 선택" }));
+  await user.click(
+    screen.getByRole("button", { name: "테스트 검색 결과 고르기" }),
+  );
+  expect(
+    screen.getByRole("link", { name: "이 가게 제보하기" }),
+  ).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("기본 지역 선택"), "제주");
   expect(
-    screen.queryByRole("link", { name: "이 위치 제보하기" }),
+    screen.queryByRole("link", { name: "이 가게 제보하기" }),
   ).not.toBeInTheDocument();
 });
 

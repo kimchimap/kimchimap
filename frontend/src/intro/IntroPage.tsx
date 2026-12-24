@@ -96,7 +96,7 @@ export function IntroPage() {
           </p>
         </div>
         <div className="intro-example" aria-hidden="true">
-          <ExampleSearch />
+          <ExampleSearch pin />
         </div>
       </section>
       <section className="intro-closing">

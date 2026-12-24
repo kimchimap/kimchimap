@@ -175,7 +175,7 @@ function ReportList({
                   <span className="record-title">{item.restaurantName}</span>
                   <StatusBadge code={item.state} />
                   <span className="record-meta">
-                    {item.newLocation ? "새 위치 제보" : "이미 있는 가게 제보"}
+                    {item.newLocation ? "새 가게 제보" : "이미 있는 가게 제보"}
                   </span>
                   <span className="record-meta">
                     제보한 날 {formatDay(item.createdAt)}
@@ -224,7 +224,7 @@ function ReportDetail({ id }: { id: string }) {
             place?.placeId
               ? "검색한 새 가게 제보"
               : place
-                ? "새 위치 제보"
+                ? "위치만 고른 예전 제보"
                 : "이미 있는 가게 제보",
           ],
           ...(address ? ([["주소", address]] as [string, string][]) : []),
