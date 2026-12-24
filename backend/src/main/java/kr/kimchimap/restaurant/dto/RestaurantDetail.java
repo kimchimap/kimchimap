@@ -25,12 +25,7 @@ public record RestaurantDetail(
   public record Scope(UUID id, String name, String usage, String precision, List<Origin> origins) {}
 
   public record Origin(
-      UUID ingredientId,
-      String ingredientName,
-      String status,
-      String reason,
-      UUID selectedRecordId,
-      List<Claim> claims) {}
+      UUID ingredientId, String ingredientName, UUID selectedRecordId, List<Claim> claims) {}
 
   public record Claim(
       UUID id,

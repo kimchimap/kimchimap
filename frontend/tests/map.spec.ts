@@ -71,20 +71,13 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
               {
                 ingredientId: "test-cabbage",
                 ingredientName: "배추",
-                status: "DISPUTED",
+                selectedRecordId: "claim",
                 claims: [
                   {
                     id: "claim",
-                    classification: "MIXED",
-                    components: [
-                      { kind: "DOMESTIC", countryName: "대한민국", ratio: 0.5 },
-                      {
-                        kind: "IMPORTED_SPECIFIED",
-                        countryName: "중국",
-                        ratio: 0.5,
-                      },
-                    ],
-                    originalExpression: "테스트 국내산·중국산 혼합",
+                    classification: "DOMESTIC",
+                    components: [{ kind: "DOMESTIC", countryName: "대한민국" }],
+                    originalExpression: "테스트 배추 국내산",
                     evidenceKind: "SIGNBOARD_OBSERVATION",
                     sourceName: "테스트 출처",
                     observedAt: "2026-01-01T00:00:00Z",
@@ -98,6 +91,7 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
               },
             ],
           },
+          { id: "empty", name: "테스트 찌개 김치", usage: "STEW", origins: [] },
         ],
         designations: [],
       },
@@ -141,13 +135,18 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
   ).toBeVisible();
   await expect(page.getByText("좋아요 12개")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "배추 상충 정보, 검토 필요" }),
+    page.getByRole("heading", { name: "배추", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".origin-board.large .board-cell")).toHaveText([
+    "배추 국내산",
+  ]);
+  await expect(page.getByText("현재 대표 근거", { exact: true })).toBeVisible();
+  await expect(page.getByText("테스트 찌개 김치")).toHaveCount(0);
+  await expect(page.getByText(/확인이 필요|검토 필요/)).toHaveCount(0);
   await expect(
     page.getByText("인증 날짜 (국산김치맵 제보 승인)"),
   ).toBeVisible();
   await expect(page.getByText("2026. 9. 4.", { exact: true })).toBeVisible();
-  await expect(page.getByText("대한민국 50%, 중국 50%")).toBeVisible();
   await expect(
     page.getByText("오래된 확인 정보", { exact: true }),
   ).toBeVisible();

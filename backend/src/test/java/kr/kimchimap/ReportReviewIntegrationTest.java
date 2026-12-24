@@ -275,7 +275,18 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + restaurant).body()).contains("DISPUTED");
+    var afterConflict = get("/api/v1/restaurants/" + restaurant).body();
+    assertThat(afterConflict).doesNotContain("IMPORTED_SPECIFIED");
+    assertThat(
+            json.readTree(afterConflict)
+                .path("scopes")
+                .valueStream()
+                .filter(item -> item.path("id").asString().equals(scope.toString()))
+                .findFirst()
+                .orElseThrow()
+                .path("origins")
+                .isEmpty())
+        .isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM app.origin_publication WHERE scope_id=?", String.class, scope))
