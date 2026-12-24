@@ -38,3 +38,5 @@ PR #14~#23을 dev에 병합했다. 최근 병합 기준은 9905250acfda53edf386f
 2026-12-16 후속 작업에서 관리자 계정과 Google OTP 로그인을 더했다. [작업 결과](../completed/admin-login.md)와 [관리자 로그인 결정](../../decisions/0024-admin-login.md)에 서버 명령·세션 구분을 기록했다.
 
 2026-12-16 후속 작업에서 쓰이지 않는 코드·문서·표를 지우고 화면과 서버 문구를 맞췄다. [작업 결과](../completed/code-cleanup.md)에 지운 것과 남긴 이유를 기록했다.
+
+2026-12-24 후속 작업에서 검색한 가게를 바로 제보하게 했다. [작업 결과](../completed/place-search-report.md)와 [검색한 가게 제보 결정](../../decisions/0025-place-search-report.md)에 등록 여부 조회·중복 판단·남은 확인을 기록했다.

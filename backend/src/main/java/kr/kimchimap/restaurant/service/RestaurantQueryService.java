@@ -12,6 +12,7 @@ import kr.kimchimap.origin.entity.OriginValue;
 import kr.kimchimap.origin.entity.OriginValue.Classification;
 import kr.kimchimap.origin.service.OriginPublicationPolicy;
 import kr.kimchimap.origin.service.OriginPublicationPolicy.Candidate;
+import kr.kimchimap.restaurant.dto.RegisteredPlaces;
 import kr.kimchimap.restaurant.dto.RestaurantDetail;
 import kr.kimchimap.restaurant.dto.RestaurantDetail.Claim;
 import kr.kimchimap.restaurant.dto.RestaurantDetail.Origin;
@@ -84,10 +85,24 @@ public class RestaurantQueryService {
             ? null
             : new RestaurantDetail.Contact(
                 restaurant.phoneDisplay(), restaurant.phoneNumber(), restaurant.phoneSourceName()),
+        restaurant.placeId() == null ? null : "https://place.map.kakao.com/" + restaurant.placeId(),
         scopeDtos,
         designations,
         asOf,
         "원산지 표시는 실제 납품·위생·안전성 인증을 뜻하지 않습니다. 정보 없음은 수입산을 뜻하지 않습니다.");
+  }
+
+  @Transactional(readOnly = true)
+  public RegisteredPlaces registeredPlaces(RegisteredPlaces.PlaceLookup lookup) {
+    var asOf = clock.instant();
+    var found = new java.util.LinkedHashMap<String, UUID>();
+    for (var place : lookup.places())
+      if (!found.containsKey(place.placeId()))
+        repository.findRegisteredPlace(place, asOf).ifPresent(id -> found.put(place.placeId(), id));
+    return new RegisteredPlaces(
+        found.entrySet().stream()
+            .map(entry -> new RegisteredPlaces.RegisteredPlace(entry.getKey(), entry.getValue()))
+            .toList());
   }
 
   private List<Origin> origins(

@@ -4,7 +4,7 @@
 
 | 기능 | 리소스·경계 |
 | --- | --- |
-| 공개 검색·상세 | POST /restaurants/search, GET /restaurants/{id}, GET /restaurants/{id}/likes |
+| 공개 검색·상세 | POST /restaurants/search, POST /restaurants/places, GET /restaurants/{id}, GET /restaurants/{id}/likes |
 | 카탈로그 | GET /catalogs/ingredients, /catalogs/countries |
 | 인증 | GET /auth/login/kakao, /auth/callback/kakao, /auth/csrf; POST /auth/refresh, /auth/logout, /auth/logout-all |
 | 관리자 로그인 | POST /auth/admin/password, /auth/admin/code |
@@ -39,9 +39,13 @@
 
 오류는 application/problem+json의 한국어 안내·안정적인 code·traceId·필드 오류를 제공한다. 400 입력, 401 인증, 403 인가/CSRF, 404 비공개/미존재, 409 버전, 413 크기, 415 형식, 422 처리 불가, 429 제한, 503 의존 장애를 구분한다. 내부 SQL·Entity·스택·토큰은 노출하지 않는다. 인증·개인 자료는 no-store다.
 
+## 검색한 장소의 등록 여부
+
+`POST /restaurants/places`는 카카오 장소 검색 결과(`places` 1~15개, 각 `placeId`·`name`·`latitude`·`longitude`) 가운데 이미 공개된 가게를 `items[{placeId, restaurantId}]`로 돌려준다. 장소 ID로 등록한 가게를 먼저 찾고, 없으면 공백과 대소문자를 뺀 이름이 같고 100m 안에 있는 가게를 찾는다. 로그인과 CSRF 토큰 없이 부르며 지도 검색과 같은 요청 제한(429 `SEARCH_RATE_LIMITED`)을 받는다. 공개 상세의 `placeUrl`은 장소 ID로 등록한 가게에만 있는 카카오맵 주소다. 근거는 [결정 0025](decisions/0025-place-search-report.md)에 있다.
+
 ## 제보·신고·정정
 
-제보 생성은 UUID Idempotency-Key와 기존 restaurantId 또는 newRestaurant 중 하나를 요구한다. 신규 정보는 이름·주소·선택 좌표·선택 업소 전화번호이며 승인 전에는 업소를 생성하지 않는다. 표시판 사진·공개 동의·관찰일·같은 품목의 원산지 주장을 받는다. UI는 현재 김치 두 재료만 선택하고 내부 모델의 확장 가능한 카탈로그는 유지한다.
+제보 생성은 UUID Idempotency-Key와 기존 restaurantId 또는 newRestaurant 중 하나를 요구한다. 신규 정보는 이름·주소·선택 좌표·선택 업소 전화번호와 검색으로 고른 가게의 카카오 장소 ID(`placeId`, 선택)이며 승인 전에는 업소를 생성하지 않는다. 승인할 때 같은 장소 ID의 공개 가게가 있으면 그 가게에 원산지를 더하고, 비공개 가게이거나 이름이 같은 가게가 같은 주소나 100m 안에 있으면 409 `RESTAURANT_MATCH_REQUIRED`다. 표시판 사진·공개 동의·관찰일·같은 품목의 원산지 주장을 받는다. UI는 현재 김치 두 재료만 선택하고 내부 모델의 확장 가능한 카탈로그는 유지한다.
 
 제보 상세 응답(`ReportView`, 본인·관리자 공통)은 `restaurantName`·`restaurantAddress`를 함께 준다. 이미 있는 가게 제보와 승인된 제보는 등록된 가게의 현재 이름·주소이고, 아직 가게가 만들어지지 않은 신규 위치 제보는 제출본에 적힌 이름·주소다. 두 필드는 선택 값이며 좌표·전화번호는 기존처럼 제출본에서 읽는다.
 

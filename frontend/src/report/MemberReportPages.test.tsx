@@ -21,6 +21,7 @@ import {
   NewReportPage,
 } from "./MemberReportPages";
 import { ClaimEditor } from "./ClaimEditor";
+import { placeReportPath } from "./place";
 vi.mock("../auth/session", () => ({
   sessionSnapshot: vi.fn(),
   subscribeSession: () => () => {},
@@ -273,6 +274,63 @@ describe("원산지 제보 작성", () => {
       .click(screen.getByRole("button", { name: "식재료 추가" }));
     expect(screen.getByRole("button", { name: "식재료 추가" })).toBeDisabled();
   });
+  it("검색으로 고른 가게는 이름과 주소를 적는 칸 없이 그대로 보낸다", async () => {
+    vi.mocked(sendReport).mockResolvedValue({ id: "test-created" });
+    const place = {
+      placeId: "12345",
+      name: "가상 테스트 & 보쌈",
+      address: "서울 테스트구 테스트로 2",
+      latitude: 37.51,
+      longitude: 127.01,
+      phone: "02-123-4567",
+    };
+    showForm(placeReportPath(place));
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole("heading", { name: "가상 테스트 & 보쌈" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("서울 테스트구 테스트로 2")).toBeInTheDocument();
+    expect(screen.getByText("02-123-4567")).toBeInTheDocument();
+    expect(screen.queryByLabelText("가게 이름")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("가게 주소")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "카카오맵에서 이 가게 보기" }),
+    ).toHaveAttribute("href", "https://place.map.kakao.com/12345");
+    await user.type(
+      screen.getByLabelText("메뉴 또는 제공 품목 이름"),
+      "배추김치",
+    );
+    await user.type(
+      screen.getByLabelText("표시판을 실제 확인한 날짜"),
+      "2026-12-12",
+    );
+    await user.selectOptions(screen.getByLabelText("식재료"), cabbage);
+    await user.selectOptions(screen.getByLabelText("원산지 구분"), "DOMESTIC");
+    await user.type(screen.getByLabelText("표시판 원문"), "배추: 국내산");
+    await user.upload(
+      screen.getByLabelText("사진 고르기"),
+      new File(["test-image"], "proof.png", { type: "image/png" }),
+    );
+    await screen.findByRole("button", { name: "1번째 사진 빼기" });
+    await user.click(
+      screen.getByRole("checkbox", { name: /공개하는 데 동의/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "제보 제출" }));
+    await vi.waitFor(() => expect(sendReport).toHaveBeenCalledTimes(1));
+    expect(sendReport).toHaveBeenCalledWith(
+      "/api/v1/reports",
+      "POST",
+      expect.objectContaining({ newRestaurant: place }),
+      expect.any(String),
+    );
+  });
+  it("가게를 고르지 않고 들어오면 검색해서 고르라고 안내한다", () => {
+    showForm("/reports/new");
+    expect(
+      screen.getByText("제보할 가게를 먼저 골라 주세요"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/가게 이름을 검색해/)).toBeInTheDocument();
+  });
   it("같은 식재료를 두 번 고르지 못하게 한다", async () => {
     showForm();
     const user = userEvent.setup();
@@ -458,7 +516,7 @@ describe("원산지 제보 작성", () => {
     showForm("/reports/new?latitude=126.978&longitude=37.5665");
     expect(screen.queryByLabelText("가게 이름")).not.toBeInTheDocument();
     expect(
-      screen.getByText("제보할 가게 위치를 먼저 골라 주세요"),
+      screen.getByText("제보할 가게를 먼저 골라 주세요"),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "지도로 가기" })).toHaveAttribute(
       "href",

@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurants/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["places"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/restaurants/search": {
         parameters: {
             query?: never;
@@ -1320,6 +1336,17 @@ export interface components {
             otpSecret?: string;
             otpUri?: string;
         };
+        PlaceCandidate: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            name: string;
+            placeId: string;
+        };
+        PlaceLookup: {
+            places: components["schemas"]["PlaceCandidate"][];
+        };
         ProposedRestaurant: {
             address: string;
             /** Format: double */
@@ -1328,6 +1355,15 @@ export interface components {
             longitude: number;
             name: string;
             phone?: string;
+            placeId?: string;
+        };
+        RegisteredPlace: {
+            placeId?: string;
+            /** Format: uuid */
+            restaurantId?: string;
+        };
+        RegisteredPlaces: {
+            items?: components["schemas"]["RegisteredPlace"][];
         };
         ReportClaim: {
             classification: string;
@@ -1493,6 +1529,7 @@ export interface components {
             /** Format: double */
             longitude?: number;
             name?: string;
+            placeUrl?: string;
             scopes?: components["schemas"]["Scope"][];
         };
         Scope: {
@@ -2753,6 +2790,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReportView"];
+                };
+            };
+        };
+    };
+    places: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceLookup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegisteredPlaces"];
                 };
             };
         };

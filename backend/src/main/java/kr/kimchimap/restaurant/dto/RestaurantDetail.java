@@ -15,6 +15,7 @@ public record RestaurantDetail(
     Double longitude,
     String coordinateStatus,
     Contact contact,
+    String placeUrl,
     List<Scope> scopes,
     List<Designation> designations,
     Instant asOf,

@@ -163,7 +163,13 @@ export function MapPage() {
       <h1 className="sr-only">우리 동네 김치 지도</h1>
       <div className="map-controls">
         <div className="search-toolbar">
-          <RegionSearch onSelect={moveTo} />
+          <RegionSearch
+            onSelect={moveTo}
+            onOpen={(id, place) => {
+              moveTo(place);
+              select(id);
+            }}
+          />
           <button onClick={locate} disabled={locating}>
             {locating ? "위치 확인 중…" : "내 주변 찾기"}
           </button>
@@ -210,8 +216,8 @@ export function MapPage() {
         {pickedLocation && (
           <section aria-label="제보할 위치" className="location-notice">
             <p>
-              이 위치에 있는 가게를 제보할까요? 주소와 표시판 사진은 다음
-              화면에서 넣을 수 있어요.
+              이 위치에 있는 가게를 제보할까요? 가게 이름으로 검색해서 고르면
+              이름과 주소를 적지 않아도 돼요.
             </p>
             <Link
               to={`/reports/new?latitude=${pickedLocation.latitude}&longitude=${pickedLocation.longitude}`}

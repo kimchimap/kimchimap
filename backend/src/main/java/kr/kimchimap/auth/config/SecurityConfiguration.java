@@ -73,7 +73,10 @@ public class SecurityConfiguration {
                 .ignoringRequestMatchers(
                     request ->
                         request.getMethod().equals("POST")
-                                && request.getServletPath().equals("/api/v1/restaurants/search")
+                                && (request.getServletPath().equals("/api/v1/restaurants/search")
+                                    || request
+                                        .getServletPath()
+                                        .equals("/api/v1/restaurants/places"))
                             || !request.getServletPath().startsWith("/api/v1/auth/")
                                 && request.getHeader("Authorization") != null
                                 && request.getHeader("Authorization").startsWith("Bearer ")));
@@ -105,7 +108,10 @@ public class SecurityConfiguration {
               .requestMatchers(
                   "/api/v1/likes", "/api/v1/likes/**", "/api/v1/media", "/api/v1/media/**")
               .authenticated();
-          requests.requestMatchers(HttpMethod.POST, "/api/v1/restaurants/search").permitAll();
+          requests
+              .requestMatchers(
+                  HttpMethod.POST, "/api/v1/restaurants/search", "/api/v1/restaurants/places")
+              .permitAll();
           requests
               .requestMatchers(
                   HttpMethod.GET,
