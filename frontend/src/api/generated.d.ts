@@ -1255,10 +1255,8 @@ export interface components {
             /** Format: uuid */
             ingredientId?: string;
             ingredientName?: string;
-            reason?: string;
             /** Format: uuid */
             selectedRecordId?: string;
-            status?: string;
         };
         OriginAdminDetail: {
             corrections?: components["schemas"]["OriginCorrectionAudit"][];

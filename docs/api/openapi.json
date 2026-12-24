@@ -1205,14 +1205,8 @@
           "ingredientName": {
             "type": "string"
           },
-          "reason": {
-            "type": "string"
-          },
           "selectedRecordId": {
             "format": "uuid",
-            "type": "string"
-          },
-          "status": {
             "type": "string"
           }
         },

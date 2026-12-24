@@ -1,5 +1,4 @@
 import type { components } from "../api/generated";
-import { classifications } from "../report/api";
 import { IngredientIcon } from "./IngredientIcon";
 
 type Origin = NonNullable<components["schemas"]["Scope"]["origins"]>[number];
@@ -28,20 +27,7 @@ export function MatchedBoard({
   );
 }
 
-// 현재 공개 중인 대표 근거만 원산지로 읽히게 하고, 상충·만료는 상태로 표시한다.
-function boardValue(origin: Origin) {
-  if (origin.status === "DISPUTED") return { text: "기록이 서로 달라요" };
-  if (origin.status === "EXPIRED") return { text: "기간이 지났어요" };
-  const claim = origin.claims?.find(
-    (item) => item.id === origin.selectedRecordId,
-  );
-  if (origin.status !== "CURRENT" || !claim) return { text: "확인이 필요해요" };
-  return {
-    text: classifications[claim.classification ?? ""] ?? "미확인",
-    domestic: claim.classification === "DOMESTIC",
-  };
-}
-
+// 서버가 지금 국내산으로 확인된 재료만 주므로 모든 칸이 국내산이다.
 export function OriginBoard({
   name,
   usage,
@@ -56,18 +42,12 @@ export function OriginBoard({
       <p className="board-title">
         {name} <span>{usage}</span>
       </p>
-      {origins.map((origin) => {
-        const value = boardValue(origin);
-        return (
-          <p
-            className={`board-cell ${value.domestic ? "is-domestic" : ""}`}
-            key={origin.ingredientId}
-          >
-            <IngredientIcon id={origin.ingredientId} />
-            <span>{origin.ingredientName}</span> <b>{value.text}</b>
-          </p>
-        );
-      })}
+      {origins.map((origin) => (
+        <p className="board-cell is-domestic" key={origin.ingredientId}>
+          <IngredientIcon id={origin.ingredientId} />
+          <span>{origin.ingredientName}</span> <b>국내산</b>
+        </p>
+      ))}
     </div>
   );
 }

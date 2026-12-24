@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import kr.kimchimap.global.web.ApiException;
@@ -105,41 +106,45 @@ public class RestaurantQueryService {
             .toList());
   }
 
+  // 지금 유효하고 서로 어긋나지 않는 순수 국내산 기록이 있는 재료만 돌려준다.
   private List<Origin> origins(
       List<ClaimRow> rows, Map<UUID, List<ComponentRow>> components, Instant asOf) {
     return rows.stream().collect(Collectors.groupingBy(ClaimRow::ingredientId)).entrySet().stream()
         .sorted(Map.Entry.comparingByKey())
-        .map(
-            entry -> {
-              var candidates =
-                  entry.getValue().stream()
-                      .map(row -> candidate(row, components.getOrDefault(row.id(), List.of())))
-                      .toList();
-              var decision = policy.decide(candidates, asOf);
-              if (decision.status() == OriginPublicationPolicy.Status.CURRENT) {
-                var publicIds =
-                    entry.getValue().stream()
-                        .filter(ClaimRow::publiclyVisible)
-                        .map(ClaimRow::id)
-                        .collect(Collectors.toSet());
-                decision =
-                    policy.decide(
-                        candidates.stream().filter(c -> publicIds.contains(c.id())).toList(), asOf);
-              }
-              var claims =
-                  entry.getValue().stream()
-                      .filter(row -> !row.withdrawn() && row.publiclyVisible())
-                      .map(row -> claim(row, components.getOrDefault(row.id(), List.of()), asOf))
-                      .toList();
-              return new Origin(
-                  entry.getKey(),
-                  entry.getValue().getFirst().ingredientName(),
-                  decision.status().name(),
-                  decision.reason(),
-                  decision.selectedRecordId(),
-                  claims);
-            })
+        .flatMap(entry -> domesticOrigin(entry.getValue(), components, asOf).stream())
         .toList();
+  }
+
+  private Optional<Origin> domesticOrigin(
+      List<ClaimRow> rows, Map<UUID, List<ComponentRow>> components, Instant asOf) {
+    var candidates =
+        rows.stream()
+            .map(row -> candidate(row, components.getOrDefault(row.id(), List.of())))
+            .toList();
+    // 비공개 기록까지 함께 판정해, 숨은 상충이 국내산으로 통과하지 않게 한다.
+    if (policy.decide(candidates, asOf).status() != OriginPublicationPolicy.Status.CURRENT)
+      return Optional.empty();
+    var visibleIds =
+        rows.stream()
+            .filter(ClaimRow::publiclyVisible)
+            .map(ClaimRow::id)
+            .collect(Collectors.toSet());
+    var visible =
+        candidates.stream().filter(c -> visibleIds.contains(c.id()) && c.isActiveAt(asOf)).toList();
+    var decision = policy.decide(visible, asOf);
+    if (decision.status() != OriginPublicationPolicy.Status.CURRENT
+        || visible.getFirst().value().classification() != Classification.DOMESTIC)
+      return Optional.empty();
+    var activeIds = visible.stream().map(Candidate::id).collect(Collectors.toSet());
+    return Optional.of(
+        new Origin(
+            rows.getFirst().ingredientId(),
+            rows.getFirst().ingredientName(),
+            decision.selectedRecordId(),
+            rows.stream()
+                .filter(row -> activeIds.contains(row.id()))
+                .map(row -> claim(row, components.getOrDefault(row.id(), List.of()), asOf))
+                .toList()));
   }
 
   private Candidate candidate(ClaimRow row, List<ComponentRow> components) {

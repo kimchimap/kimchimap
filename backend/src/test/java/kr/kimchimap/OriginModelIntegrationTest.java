@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
@@ -96,7 +97,10 @@ class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
             "2026-01-01T00:00:00Z",
             "STALE");
     assertThat(response.body())
-        .doesNotContain("source-secret-test", "version", "createdTransaction");
+        .doesNotContain(
+            "source-secret-test", "version", "createdTransaction", "IMPORTED_SPECIFIED");
+    assertThat(origins(response.body(), f.scope()).size()).isEqualTo(1);
+    assertThat(origins(response.body(), stew).isEmpty()).isTrue();
     jdbc.update(
         "UPDATE app.evidence SET last_fetch_succeeded_at = ? WHERE id = ?",
         java.sql.Timestamp.from(Instant.now()),
@@ -111,23 +115,16 @@ class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
     claim(f, CABBAGE, "DOMESTIC", "KR", "APPROVED", null);
     claim(f, CABBAGE, "IMPORTED_SPECIFIED", "CN", "APPROVED", null);
     DomesticOriginFixture.addKimchi(jdbc, transactions, f.restaurant());
-    var response = mapper.readTree(get("/api/v1/restaurants/" + f.restaurant()).body());
-    var origin =
-        response
-            .path("scopes")
-            .valueStream()
-            .filter(scope -> scope.path("id").asString().equals(f.scope().toString()))
-            .findFirst()
-            .orElseThrow()
-            .path("origins")
-            .get(0);
-    assertThat(origin.path("status").asString()).isEqualTo("DISPUTED");
-    assertThat(origin.path("selectedRecordId").isNull()).isTrue();
+    assertThat(origins(get("/api/v1/restaurants/" + f.restaurant()).body(), f.scope()).isEmpty())
+        .isTrue();
     var expired = fixture(true, true);
     claim(expired, CABBAGE, "DOMESTIC", "KR", "APPROVED", Instant.parse("2026-03-01T00:00:00Z"));
     assertThat(get("/api/v1/restaurants/" + expired.restaurant()).statusCode()).isEqualTo(404);
     DomesticOriginFixture.addKimchi(jdbc, transactions, expired.restaurant());
-    assertThat(get("/api/v1/restaurants/" + expired.restaurant()).body()).contains("EXPIRED");
+    assertThat(
+            origins(get("/api/v1/restaurants/" + expired.restaurant()).body(), expired.scope())
+                .isEmpty())
+        .isTrue();
   }
 
   @Test
@@ -156,20 +153,21 @@ class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
     DomesticOriginFixture.addKimchi(jdbc, transactions, pending.restaurant());
     var response = get("/api/v1/restaurants/" + pending.restaurant());
     assertThat(response.body()).contains("테스트 지정", "반찬 김치");
-    assertThat(
-            mapper
-                .readTree(response.body())
-                .path("scopes")
-                .valueStream()
-                .filter(scope -> scope.path("id").asString().equals(pending.scope().toString()))
-                .findFirst()
-                .orElseThrow()
-                .path("origins")
-                .isEmpty())
-        .isTrue();
+    assertThat(origins(response.body(), pending.scope()).isEmpty()).isTrue();
     jdbc.update(
         "UPDATE app.data_source SET republication_allowed = false WHERE id = ?", pending.source());
     assertThat(get("/api/v1/restaurants/" + pending.restaurant()).body()).doesNotContain("테스트 지정");
+  }
+
+  private JsonNode origins(String body, UUID scope) {
+    return mapper
+        .readTree(body)
+        .path("scopes")
+        .valueStream()
+        .filter(item -> item.path("id").asString().equals(scope.toString()))
+        .findFirst()
+        .orElseThrow()
+        .path("origins");
   }
 
   @Test
@@ -275,9 +273,8 @@ class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
     DomesticOriginFixture.addKimchi(jdbc, transactions, f.restaurant());
     var response = get("/api/v1/restaurants/" + f.restaurant());
     assertThat(response.statusCode()).isEqualTo(200);
-    assertThat(response.body())
-        .contains("DISPUTED")
-        .doesNotContain("숨겨야 하는 근거", "비공개 식별자", "IMPORTED_SPECIFIED");
+    assertThat(origins(response.body(), f.scope()).isEmpty()).isTrue();
+    assertThat(response.body()).doesNotContain("숨겨야 하는 근거", "비공개 식별자", "IMPORTED_SPECIFIED");
   }
 
   @Test
@@ -289,7 +286,8 @@ class OriginModelIntegrationTest extends ApplicationIntegrationSupport {
         id);
     assertThat(get("/api/v1/restaurants/" + f.restaurant()).statusCode()).isEqualTo(404);
     DomesticOriginFixture.addKimchi(jdbc, transactions, f.restaurant());
-    assertThat(get("/api/v1/restaurants/" + f.restaurant()).body()).contains("UNAVAILABLE");
+    assertThat(origins(get("/api/v1/restaurants/" + f.restaurant()).body(), f.scope()).isEmpty())
+        .isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT original_expression FROM app.origin_record WHERE id = ?", String.class, id))

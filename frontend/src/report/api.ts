@@ -14,13 +14,6 @@ export const usages: Record<string, string> = {
   OTHER: "기타",
   UNKNOWN: "용도 미확인",
 };
-export const classifications: Record<string, string> = {
-  DOMESTIC: "국내산",
-  IMPORTED_SPECIFIED: "수입산 (국가 명시)",
-  IMPORTED_UNSPECIFIED: "수입산 (국가 미표기)",
-  MIXED: "혼합",
-  UNKNOWN: "미확인",
-};
 export function reportPath(admin: boolean, id?: string) {
   return `/api/v1/${admin ? "admin/" : ""}reports${id ? `/${encodeURIComponent(id)}` : ""}`;
 }
