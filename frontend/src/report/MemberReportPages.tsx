@@ -32,35 +32,27 @@ import {
   type Report,
 } from "./api";
 import { classificationLabels } from "./labels";
+import { placeUrl, readLocation, readPlace } from "./place";
 
 export function NewReportPage() {
   const [params] = useSearchParams();
   const restaurantId = params.get("restaurantId");
-  const latitude = Number(params.get("latitude")),
-    longitude = Number(params.get("longitude"));
-  const location =
-    params.has("latitude") &&
-    params.has("longitude") &&
-    Number.isFinite(latitude) &&
-    Number.isFinite(longitude) &&
-    latitude >= 32 &&
-    latitude <= 39.5 &&
-    longitude >= 124 &&
-    longitude <= 132
-      ? { latitude, longitude }
-      : undefined;
+  const place = readPlace(params);
+  const location = readLocation(params);
   return (
     <main id="main-content">
       <h1>원산지 제보</h1>
       <MemberGate>
         {restaurantId ? (
           <ReportForm restaurantId={restaurantId} />
+        ) : place ? (
+          <ReportForm place={place} />
         ) : location ? (
           <ReportForm location={location} />
         ) : (
           <StatePanel
-            title="제보할 가게 위치를 먼저 골라 주세요"
-            description="지도에서 위치를 고른 뒤 이 위치 제보하기를 누르면 돼요."
+            title="제보할 가게를 먼저 골라 주세요"
+            description="지도 화면에서 가게 이름을 검색해 이 가게 제보하기를 누르면 돼요. 검색되지 않는 가게는 지도에서 위치를 눌러 제보할 수 있어요."
           >
             <Link className="primary-button" to="/">
               지도로 가기
@@ -302,14 +294,31 @@ function ReportBody({
               <dd>{address}</dd>
             </>
           )}
-          {place?.latitude !== undefined && place.longitude !== undefined && (
+          {place?.placeId ? (
             <>
-              <dt>고른 위치</dt>
+              <dt>고른 방법</dt>
               <dd>
-                위도 {place.latitude.toFixed(5)}, 경도{" "}
-                {place.longitude.toFixed(5)}
+                카카오 장소 검색{" "}
+                <a
+                  href={placeUrl(place.placeId)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  카카오맵에서 보기
+                </a>
               </dd>
             </>
+          ) : (
+            place?.latitude !== undefined &&
+            place.longitude !== undefined && (
+              <>
+                <dt>고른 위치</dt>
+                <dd>
+                  위도 {place.latitude.toFixed(5)}, 경도{" "}
+                  {place.longitude.toFixed(5)}
+                </dd>
+              </>
+            )
           )}
           {place?.phone && (
             <>

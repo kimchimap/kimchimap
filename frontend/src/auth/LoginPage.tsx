@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { takeReturnPath } from "./returnPath";
 import { restoreSession, sessionSnapshot, subscribeSession } from "./session";
 import { StatePanel } from "../ui/StatePanel";
 
@@ -31,7 +32,7 @@ export function AuthCompletePage() {
   }, []);
   useEffect(() => {
     if (session.status === "authenticated")
-      void navigate("/", { replace: true });
+      void navigate(takeReturnPath() ?? "/", { replace: true });
   }, [session.status, navigate]);
   const failed = ["anonymous", "expired", "unavailable"].includes(
     session.status,

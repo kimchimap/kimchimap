@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { rememberReturnPath } from "./returnPath";
 import { retrySession, sessionSnapshot, subscribeSession } from "./session";
 import { Skeleton } from "../ui/Skeleton";
 import { StatePanel } from "../ui/StatePanel";
@@ -13,7 +14,7 @@ export function MemberGate({
   signedOutTitle?: string;
   children: ReactNode;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   if (session.status === "loading" || session.status === "unknown")
     return <Skeleton shape="list" label="로그인을 확인하고 있어요." />;
@@ -37,7 +38,11 @@ export function MemberGate({
             관리자 로그인
           </Link>
         ) : (
-          <Link className="primary-button" to="/login">
+          <Link
+            className="primary-button"
+            to="/login"
+            onClick={() => rememberReturnPath(pathname + search)}
+          >
             로그인
           </Link>
         )}

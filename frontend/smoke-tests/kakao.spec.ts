@@ -52,3 +52,17 @@ test("카카오 지도 SDK·타일과 로그인 인가 진입을 확인한다", 
   );
   expect(destination.hostname).toBe("accounts.kakao.com");
 });
+
+test("카카오 장소 검색 결과에서 가게를 원산지 보기나 제보로 잇는다", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("지역·가게 찾기").fill("김치찌개");
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
+  await expect(
+    page
+      .getByRole("link", { name: /이 가게 제보하기/ })
+      .or(page.getByRole("button", { name: /원산지 보기/ }))
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+});

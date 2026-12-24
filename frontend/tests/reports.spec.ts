@@ -178,11 +178,112 @@ test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제�
   await noSidewaysScroll(page);
 });
 
-test("위치를 고르지 않고 제보 화면에 오면 지도로 보낸다", async ({ page }) => {
+const searchedPlace =
+  "/reports/new?placeId=12345&name=" +
+  encodeURIComponent("가상 테스트 & 보쌈") +
+  "&address=" +
+  encodeURIComponent("서울 테스트구 테스트로 2") +
+  "&latitude=37.51&longitude=127.01&phone=02-123-4567";
+
+test("검색으로 고른 가게는 이름과 주소를 적지 않고 제보한다", async ({
+  page,
+}, testInfo) => {
+  await signIn(page);
+  await page.route("**/api/v1/catalogs/ingredients", (route) =>
+    route.fulfill({
+      json: [{ id: "00000000-0000-4000-8000-000000000001", name: "배추" }],
+    }),
+  );
+  await page.route("**/api/v1/catalogs/countries", (route) =>
+    route.fulfill({ json: [{ code: "KR", name: "대한민국" }] }),
+  );
+  await page.route("**/api/v1/media", (route) =>
+    route.fulfill({ status: 201, json: { id: "test-photo" } }),
+  );
+  await page.route("**/api/v1/media/test-photo", (route) =>
+    route.fulfill({ contentType: "image/png", body: pixel }),
+  );
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/reports", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 503, json: { code: "TEST_FAILURE" } });
+  });
+  await page.goto(searchedPlace);
+  await expect(
+    page.getByRole("heading", { name: "가상 테스트 & 보쌈" }),
+  ).toBeVisible();
+  await expect(page.getByText("서울 테스트구 테스트로 2")).toBeVisible();
+  await expect(page.getByLabel("가게 이름")).toHaveCount(0);
+  await expect(page.getByLabel("가게 주소")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "카카오맵에서 이 가게 보기" }),
+  ).toHaveAttribute("href", "https://place.map.kakao.com/12345");
+  await page.screenshot({
+    path: testInfo.outputPath("searched-place-report.png"),
+    fullPage: true,
+  });
+  await page.getByLabel("메뉴 또는 제공 품목 이름").fill("테스트 반찬 김치");
+  await page.getByLabel("표시판을 실제 확인한 날짜").fill("2026-09-01");
+  await page
+    .getByLabel("식재료", { exact: true })
+    .selectOption("00000000-0000-4000-8000-000000000001");
+  await page.getByLabel("원산지 구분").selectOption("DOMESTIC");
+  await page.getByLabel("표시판 원문").fill("배추: 국내산");
+  await page.getByLabel("사진 고르기").setInputFiles({
+    name: "test-proof.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("controlled-test-image"),
+  });
+  await expect(page.getByRole("img", { name: "1번째 사진" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /공개하는 데 동의/ }).check();
+  await page.getByRole("button", { name: "제보 제출", exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    newRestaurant: {
+      placeId: "12345",
+      name: "가상 테스트 & 보쌈",
+      address: "서울 테스트구 테스트로 2",
+      latitude: 37.51,
+      longitude: 127.01,
+      phone: "02-123-4567",
+    },
+  });
+  await noSidewaysScroll(page);
+});
+
+test("로그인하지 않고 가게를 골랐어도 로그인 뒤 그 가게 제보로 돌아온다", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/auth/refresh", (route) =>
+    route.fulfill({ status: 401, json: { code: "UNAUTHENTICATED" } }),
+  );
+  await page.goto(searchedPlace);
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "로그인", exact: true })
+    .click();
+  await expect(page).toHaveURL("/login");
+  // 카카오 인가를 마치고 돌아온 것처럼 로그인 완료 화면으로 들어온다.
+  await page.unroute("**/api/v1/auth/refresh");
+  await signIn(page);
+  await page.route("**/api/v1/catalogs/ingredients", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/catalogs/countries", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.goto("/auth/complete");
+  await expect(
+    page.getByRole("heading", { name: "가상 테스트 & 보쌈" }),
+  ).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("placeId")).toBe("12345");
+});
+
+test("가게를 고르지 않고 제보 화면에 오면 지도로 보낸다", async ({ page }) => {
   await signIn(page);
   await page.goto("/reports/new");
   await expect(
-    page.getByRole("heading", { name: "제보할 가게 위치를 먼저 골라 주세요" }),
+    page.getByRole("heading", { name: "제보할 가게를 먼저 골라 주세요" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "지도로 가기" }).click();
   await expect(page).toHaveURL("/");

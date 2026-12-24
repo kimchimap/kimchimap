@@ -84,14 +84,40 @@
   padding: 0;
   list-style: none;
 }
-.region-results li button {
-  width: 100%;
+.region-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.region-results li > button:first-child {
+  flex: 1;
+  min-width: 0;
   padding-inline: 8px;
   background: none;
   text-align: left;
 }
-.region-results li button:hover {
+.region-results li > button:first-child:hover {
   background: var(--fill);
+}
+.region-results .place-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  background: var(--pepper-pale);
+  border-radius: 12px;
+  color: var(--pepper-press);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.region-results a.place-action {
+  background: var(--fill);
+  color: var(--ink);
+}
+.region-results .place-action:hover {
+  background: var(--fill-press);
 }
 .region-results small {
   display: block;

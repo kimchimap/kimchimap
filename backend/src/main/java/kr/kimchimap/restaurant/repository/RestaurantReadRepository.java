@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import kr.kimchimap.restaurant.dto.RegisteredPlaces;
 import kr.kimchimap.restaurant.dto.RestaurantDetail.Component;
 import kr.kimchimap.restaurant.dto.RestaurantDetail.Designation;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,7 +22,8 @@ public class RestaurantReadRepository {
       String coordinateStatus,
       String phoneDisplay,
       String phoneNumber,
-      String phoneSourceName) {}
+      String phoneSourceName,
+      String placeId) {}
 
   public record ScopeRow(UUID id, String name, String usage, String precision) {}
 
@@ -74,12 +76,46 @@ public class RestaurantReadRepository {
                public.ST_X(r.location) AS longitude, r.coordinate_status,
                CASE WHEN s.republication_allowed THEN r.phone_display END AS phone_display,
                CASE WHEN s.republication_allowed THEN r.phone_number END AS phone_number,
-               CASE WHEN s.republication_allowed THEN s.name END AS phone_source_name
+               CASE WHEN s.republication_allowed THEN s.name END AS phone_source_name,
+               (SELECT x.external_id FROM app.restaurant_external_id x
+                WHERE x.restaurant_id=r.id AND x.source_id='5b7f0c1e-2a4d-4f0e-9c3a-7d1e8b6a4c21'
+                ORDER BY x.external_id LIMIT 1) AS place_id
         FROM app.restaurant r LEFT JOIN app.data_source s ON s.id=r.phone_source_id WHERE r.id = :id AND r.published AND app.has_domestic_origin(r.id,:asOf)
         """)
         .param("id", id)
         .param("asOf", asOf.atOffset(java.time.ZoneOffset.UTC))
         .query(RestaurantRow.class)
+        .optional();
+  }
+
+  /** 공개 상세와 같은 조건으로 보이는 가게만 돌려준다. 장소 ID로 등록한 가게가 없으면 지정 자료로 올라온 가게를 같은 이름과 가까운 위치로 찾는다. */
+  public Optional<UUID> findRegisteredPlace(RegisteredPlaces.PlaceCandidate place, Instant asOf) {
+    var linked =
+        jdbc.sql(
+                """
+        SELECT r.id FROM app.restaurant_external_id x JOIN app.restaurant r ON r.id=x.restaurant_id
+        WHERE x.source_id='5b7f0c1e-2a4d-4f0e-9c3a-7d1e8b6a4c21' AND x.external_id=:place
+          AND r.published AND app.has_domestic_origin(r.id,:asOf)
+        """)
+            .param("place", place.placeId())
+            .param("asOf", asOf.atOffset(java.time.ZoneOffset.UTC))
+            .query(UUID.class)
+            .optional();
+    if (linked.isPresent()) return linked;
+    return jdbc.sql(
+            """
+        SELECT r.id FROM app.restaurant r
+        WHERE public.ST_DWithin(r.location::public.geography,
+                public.ST_SetSRID(public.ST_MakePoint(:longitude,:latitude),4326)::public.geography, 100)
+          AND regexp_replace(lower(r.name),'\\s','','g')=regexp_replace(lower(:name),'\\s','','g')
+          AND r.published AND app.has_domestic_origin(r.id,:asOf)
+        ORDER BY r.id LIMIT 1
+        """)
+        .param("latitude", place.latitude())
+        .param("longitude", place.longitude())
+        .param("name", place.name())
+        .param("asOf", asOf.atOffset(java.time.ZoneOffset.UTC))
+        .query(UUID.class)
         .optional();
   }
 

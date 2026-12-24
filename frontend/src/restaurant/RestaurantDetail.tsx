@@ -163,6 +163,11 @@ export function RestaurantDetail({ id }: { id: string }) {
         </Link>
       </div>
       <RestaurantContact contact={data.contact ?? null} />
+      {data.placeUrl?.startsWith("https://place.map.kakao.com/") && (
+        <a href={data.placeUrl} target="_blank" rel="noreferrer">
+          카카오맵에서 이 가게 보기
+        </a>
+      )}
       {session.member?.role === "ADMIN" && (
         <>
           <Link to={`/admin/restaurants/${encodeURIComponent(id)}`}>
