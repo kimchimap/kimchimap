@@ -1,0 +1,79 @@
+/* 제보 랭킹 */
+.ranking {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  max-width: 640px;
+}
+.ranking h1,
+.ranking h2,
+.ranking section,
+.ranking p {
+  margin: 0;
+}
+.ranking-counts {
+  margin-top: -12px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.ranking section {
+  display: grid;
+  gap: 8px;
+}
+.ranking h2 {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ranking-mine > p {
+  padding: 16px;
+  background: var(--fill);
+  border-radius: 16px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.ranking-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ranking-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  background: var(--fill);
+  border-radius: 16px;
+}
+.ranking-row.is-me {
+  background: var(--leaf-pale);
+}
+.ranking-rank {
+  flex: none;
+  width: 28px;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ranking-row strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranking-reports {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ranking-row.is-me .ranking-reports {
+  color: var(--leaf-deep);
+}

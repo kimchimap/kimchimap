@@ -50,7 +50,8 @@ public class RestaurantReadRepository {
       Instant validUntil,
       long revision,
       boolean withdrawn,
-      boolean publiclyVisible) {}
+      boolean publiclyVisible,
+      String reporterNickname) {}
 
   public record ComponentRow(
       UUID recordId,
@@ -143,7 +144,11 @@ public class RestaurantReadRepository {
                     AND rv.decision='APPROVED' AND rv.created_at <= :asOf) AS approved_at,
                r.valid_from, r.valid_until,
                r.revision, EXISTS (SELECT 1 FROM app.origin_withdrawal w WHERE w.record_id = r.id
-                 AND w.withdrawn_at <= :asOf) AS withdrawn, (e.publicly_visible AND s.republication_allowed) AS publicly_visible
+                 AND w.withdrawn_at <= :asOf) AS withdrawn, (e.publicly_visible AND s.republication_allowed) AS publicly_visible,
+               (SELECT m.nickname FROM app.report_revision v JOIN app.report p ON p.id=v.report_id
+                  JOIN app.member m ON m.id=p.owner_id
+                  WHERE s.code='USER_REPORT' AND v.id::text=e.source_identifier
+                    AND m.status='ACTIVE') AS reporter_nickname
         FROM app.origin_record r JOIN app.ingredient i ON i.id = r.ingredient_id
         JOIN app.serving_scope scope ON scope.id=r.scope_id AND scope.food_kind='KIMCHI'
         JOIN app.evidence e ON e.id = r.evidence_id

@@ -166,6 +166,9 @@
           "publicSummary": {
             "type": "string"
           },
+          "reporterNickname": {
+            "type": "string"
+          },
           "reviewedAt": {
             "format": "date-time",
             "type": "string"
@@ -478,6 +481,29 @@
           "expectedVersion",
           "reason"
         ],
+        "type": "object"
+      },
+      "Entry": {
+        "properties": {
+          "avatarMediaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "me": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "rank": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "InformationReportItem": {
@@ -1180,12 +1206,35 @@
       },
       "MemberResponse": {
         "properties": {
+          "avatarMediaId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
           },
+          "nickname": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
           "role": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Mine": {
+        "properties": {
+          "rank": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1480,6 +1529,35 @@
         ],
         "type": "object"
       },
+      "ProfileUpdate": {
+        "properties": {
+          "avatarMediaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nickname": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname"
+        ],
+        "type": "object"
+      },
+      "ProfileView": {
+        "properties": {
+          "avatarMediaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ProposedRestaurant": {
         "properties": {
           "address": {
@@ -1645,6 +1723,33 @@
           "totalCount": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ReportRanking": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "$ref": "#/components/schemas/Mine"
+          },
+          "period": {
+            "enum": [
+              "ALL",
+              "MONTHLY",
+              "WEEKLY",
+              "DAILY"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
           }
         },
         "type": "object"
@@ -3830,6 +3935,49 @@
         ]
       }
     },
+    "/api/v1/media/avatars": {
+      "post": {
+        "operationId": "uploadAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaItem"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "media-controller"
+        ]
+      }
+    },
     "/api/v1/media/{id}": {
       "get": {
         "operationId": "download",
@@ -3871,6 +4019,38 @@
             "serviceBearer": []
           }
         ],
+        "tags": [
+          "media-controller"
+        ]
+      }
+    },
+    "/api/v1/media/{id}/avatar": {
+      "get": {
+        "operationId": "avatar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
         "tags": [
           "media-controller"
         ]
@@ -3946,6 +4126,83 @@
         ],
         "tags": [
           "auth-controller"
+        ]
+      }
+    },
+    "/api/v1/members/me/profile": {
+      "put": {
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/v1/rankings/reports": {
+      "get": {
+        "operationId": "reports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "ALL",
+              "enum": [
+                "ALL",
+                "MONTHLY",
+                "WEEKLY",
+                "DAILY"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRanking"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "report-ranking-controller"
         ]
       }
     },

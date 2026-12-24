@@ -70,7 +70,7 @@ API_PROXY_TARGET=http://127.0.0.1:18080 ./scripts/harness dev-frontend
 
 허용된 초기 원산지 자료·실사용 어댑터는 아직 없다. 일반음식점 전체 수집 호출부는 제거했다. `ingest-run`이 차단되는 것은 정상이며 키·설정만 바꿔 수집을 재개할 수 없다. 과거 공공데이터 키는 파일에 남아 있어도 런타임에 전달하지 않는다. [수집 정책](ingestion.md)과 [연동 현황](integrations-status.md)을 따른다.
 
-미등록 가게는 지도 위치 선택→제보하기에서 등록한다. 승인 전 공개하지 않는다. `/likes`는 내 좋아요, `/information-reports`는 내 신고, `/account`는 전체 로그아웃·탈퇴다. 관리자 화면은 서버의 ADMIN 역할이 필요하다. 지정·매칭도 이용 조건과 소스 자격을 통과해야 하며 현재 허가 없는 자료는 등록하지 않는다.
+미등록 가게는 지도 화면에서 가게를 검색해 고른 뒤 ‘이 가게 제보하기’로 등록한다. 승인 전 공개하지 않는다. 처음 로그인하면 `/signup`에서 닉네임을 정해야 다른 화면을 쓸 수 있다. `/mypage`는 내 좋아요, `/mypage/reports`는 내 제보, `/mypage/information-reports`는 내 신고, `/mypage/account`는 전체 로그아웃·탈퇴이고 `/rankings`는 제보 랭킹이다. 관리자 화면은 서버의 ADMIN 역할이 필요하다. 지정·매칭도 이용 조건과 소스 자격을 통과해야 하며 현재 허가 없는 자료는 등록하지 않는다.
 
 사진은 기본적으로 백엔드 실행 디렉터리 `.local/media`에 저장한다. `MEDIA_ROOT`를 웹 루트 밖 절대 경로로 지정하면 worktree 간 같은 저장소를 사용할 수 있다. 기존 파일을 자동 삭제하지 않는다. JPEG/PNG만 지원하며 원본·미승인 정제본은 권한 검증한다. 단독 업로드는 제보 접수가 아니고 24시간 후 미연결 정리 대상이다. 정리 주기·묶음 크기·보존 기간은 `app.media.cleanup-delay`와 `app.media.cleanup.*` 설정이며 기본값과 근거는 [보존 결정](decisions/0019-unused-resource-retention.md)에 있다.
 

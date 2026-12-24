@@ -92,9 +92,17 @@ public class SecurityConfiguration {
                   "/api/v1/auth/admin/password",
                   "/api/v1/auth/admin/code")
               .permitAll();
-          requests.requestMatchers("/api/v1/members/me", "/api/v1/auth/logout-all").authenticated();
+          requests
+              .requestMatchers(
+                  "/api/v1/members/me", "/api/v1/members/me/profile", "/api/v1/auth/logout-all")
+              .authenticated();
           requests.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
-          requests.requestMatchers(HttpMethod.GET, "/api/v1/media/{id}/public").permitAll();
+          // 프로필 사진은 <img>로 불러 토큰을 실을 수 없으므로, 추측할 수 없는 번호로만 연다.
+          requests
+              .requestMatchers(
+                  HttpMethod.GET, "/api/v1/media/{id}/public", "/api/v1/media/{id}/avatar")
+              .permitAll();
+          requests.requestMatchers(HttpMethod.GET, "/api/v1/rankings/reports").authenticated();
           requests
               .requestMatchers("/api/v1/information-reports", "/api/v1/information-reports/**")
               .authenticated();

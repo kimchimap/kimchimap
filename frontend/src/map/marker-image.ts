@@ -67,7 +67,27 @@ export function markerSource(kind: MarkerKind, animated = false) {
   )}`;
 }
 
+// styles.css의 --location과 같은 값이다.
+const locationBlue = "#2f6fed";
+const locationSource = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="${locationBlue}" opacity=".22"/><circle cx="22" cy="22" r="9" fill="#fff"/><circle cx="22" cy="22" r="6.5" fill="${locationBlue}"/></svg>`,
+)}`;
+
 const images = new WeakMap<KakaoMaps, Map<string, object>>();
+
+/** 현재 위치에 찍는 파란 점. 가게 핀과 달리 가운데가 좌표에 온다. */
+export function locationImage(sdk: KakaoMaps) {
+  let cache = images.get(sdk);
+  if (!cache) images.set(sdk, (cache = new Map()));
+  let image = cache.get("location");
+  if (!image) {
+    image = new sdk.MarkerImage(locationSource, new sdk.Size(44, 44), {
+      offset: new sdk.Point(22, 22),
+    });
+    cache.set("location", image);
+  }
+  return image;
+}
 
 // 종류와 선택 여부가 같은 핀은 지도 SDK마다 한 번만 만든다.
 export function markerImage(

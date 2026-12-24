@@ -125,42 +125,6 @@
   padding: 0;
   border: 0;
 }
-.ingredient-filter {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 4px;
-  background: var(--fill);
-  border-radius: 16px;
-}
-.ingredient-filter button {
-  min-height: 44px;
-  padding: 8px 4px;
-  background: none;
-  border-radius: 12px;
-  color: var(--ink-soft);
-  font-size: 15px;
-}
-.ingredient-filter::before {
-  content: "";
-  position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / 3);
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: 0 1px 4px rgb(37 40 45 / 14%);
-  transform: translateX(calc(var(--selected) * 100%));
-  transition: transform var(--motion-view) var(--ease-out);
-}
-.ingredient-filter button,
-.ingredient-filter button:hover {
-  position: relative;
-  background: none;
-}
-.ingredient-filter button[aria-pressed="true"] {
-  color: var(--pepper);
-  font-weight: 700;
-}
 .more-filters summary {
   display: flex;
   align-items: center;
@@ -303,33 +267,61 @@
     center / cover;
   animation: skeleton-breathe 900ms ease-in-out infinite alternate;
 }
-.map-zoom {
+.map-tools {
   position: absolute;
   z-index: 2;
   top: 16px;
   right: 16px;
   display: grid;
-  justify-items: end;
+  gap: 8px;
 }
-.map-zoom button {
-  background: var(--surface);
-  box-shadow: var(--shadow);
+.map-zoom {
+  display: grid;
 }
-.map-zoom button:first-child {
-  margin-bottom: 8px;
-  border-radius: 24px;
-  font-size: 15px;
-}
-.map-zoom button:nth-child(n + 2) {
+.map-tools button {
   width: 48px;
   padding: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
   font-size: 20px;
 }
-.map-zoom button:nth-child(2) {
+.map-tools button:hover {
+  background: var(--fill);
+}
+.map-zoom button:first-child {
   border-radius: 16px 16px 0 0;
 }
-.map-zoom button:nth-child(3) {
+.map-zoom button:last-child {
   border-radius: 0 0 16px 16px;
+}
+.map-locate {
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--ink);
+}
+.map-locate svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-locate .dot {
+  fill: currentColor;
+  stroke: none;
+}
+.map-locate[aria-busy="true"] {
+  color: var(--location);
+}
+.map-locate[aria-busy="true"] svg {
+  animation: locate-pulse 1.2s ease-in-out infinite;
+}
+@keyframes locate-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 /* 카카오 로고와 모바일 시트에 가려지지 않게 아래를 띄운다. */
 .map-legend {
@@ -627,13 +619,13 @@
   }
   .sheet-expanded .map-fallback p,
   .sheet-expanded .map-legend,
-  .sheet-expanded .map-zoom {
+  .sheet-expanded .map-tools {
     display: none;
   }
   .map-fallback {
     padding: 12px 24px 36px;
   }
-  .map-zoom {
+  .map-tools {
     top: 12px;
     right: 12px;
   }

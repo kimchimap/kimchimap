@@ -100,7 +100,7 @@ describe("로그인한 회원의 화면", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("첫 화면에 지도를 열고 미확인 정보 안내와 실제 API 연결 상태를 표시한다", async () => {
+  it("첫 화면에 지도를 열고 실제 API 연결 상태를 표시한다", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -123,9 +123,7 @@ describe("로그인한 회원의 화면", () => {
     expect(
       screen.getByRole("heading", { name: "우리 동네 김치 지도" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/정보가 없다고 해서 수입산이라는 뜻은 아니에요/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/수입산|개발 중/)).not.toBeInTheDocument();
     expect(await screen.findByText("서버에 연결됐어요.")).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "카카오로 시작하기" }),
@@ -172,11 +170,27 @@ describe("로그인하지 않았을 때", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("소개의 가게와 날짜가 예시라는 것을 밝힌다", () => {
+  it("소개는 이용자 제보로 정보를 나눈다고만 알리고 예시·개발 중 이름표와 면책 문구를 두지 않는다", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
-    renderApp();
-    expect(screen.getByText("예시로 만든 정보예요.")).toBeInTheDocument();
-    expect(screen.getByText("예시 지도")).toBeInTheDocument();
+    const { container } = renderApp();
+    expect(
+      screen.getByText(/이용자들이 직접 제보하고 함께 나누는\s*지도예요/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("OO김치찌개집")).toBeInTheDocument();
+    expect(screen.getByText("김치러버")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(
+      /예시|개발 중|수입산|위생|식별 정보/,
+    );
+    expect(container.querySelector("footer")).toBeNull();
+  });
+
+  it("카카오 단추에는 글자 앞에 카카오 심볼이 있다", () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+    renderApp("/login");
+    const login = screen.getByRole("link", { name: "카카오로 로그인" });
+    expect(login).toHaveAttribute("href", "/api/v1/auth/login/kakao");
+    expect(login.firstElementChild?.tagName).toBe("svg");
+    expect(login.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 
   it("가게 주소로 바로 와도 가게 정보를 읽지 않고 로그인을 안내한다", async () => {
@@ -206,6 +220,62 @@ describe("로그인하지 않았을 때", () => {
     expect(home.querySelectorAll("img")).toHaveLength(1);
     expect(home).toHaveTextContent("");
   });
+});
+
+describe("닉네임을 정하지 않은 회원", () => {
+  beforeEach(() => {
+    vi.mocked(sessionSnapshot).mockReturnValue({
+      status: "authenticated",
+      member: { id: "test-member", role: "USER", registered: false },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+  });
+
+  it.each(["/", "/mypage", "/rankings", "/restaurants/test", "/reports/new"])(
+    "%s로 와도 프로필 등록으로 보내고 자료를 요청하지 않는다",
+    (path) => {
+      renderApp(path);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "프로필 등록" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "가입 완료" })).toBeEnabled();
+      expect(
+        screen.queryByRole("link", { name: "마이페이지" }),
+      ).not.toBeInTheDocument();
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("정보 확인 기준은 가입을 마치기 전에도 볼 수 있다", () => {
+    renderApp("/about/data");
+    expect(
+      screen.getByRole("heading", { name: "원산지는 이렇게 확인해요" }),
+    ).toBeInTheDocument();
+  });
+});
+
+it.each([
+  ["/likes", "마이페이지 좋아요"],
+  ["/reports", "마이페이지 내 제보"],
+  ["/information-reports", "마이페이지 내 신고"],
+  ["/account", "마이페이지 계정 관리"],
+])("예전 주소 %s는 마이페이지의 같은 탭으로 옮겨 간다", (path, name) => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+  renderApp(path);
+  expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("navigation", { name: "마이페이지 메뉴" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["좋아요", "내 제보", "내 신고", "계정 관리"]);
+});
+
+it("가입을 마친 회원이 프로필 등록 주소로 오면 첫 화면으로 보낸다", () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+  renderApp("/signup");
+  expect(
+    screen.getByRole("heading", { name: "우리 동네 김치 지도" }),
+  ).toBeInTheDocument();
 });
 
 it("로그인을 확인하는 동안에는 소개도 지도도 보여 주지 않는다", () => {

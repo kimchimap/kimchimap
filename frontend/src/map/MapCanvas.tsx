@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { boundsOf, loadMapSdk, type KakaoMap, type KakaoMaps } from "./sdk";
 import {
   legendItems,
+  locationImage,
   markerImage,
   markerNames,
   markerSource,
@@ -15,6 +16,9 @@ export function MapCanvas({
   onBounds,
   onSelect,
   picked,
+  location,
+  locating = false,
+  onLocate,
 }: {
   center: Center;
   items: RestaurantItem[];
@@ -23,6 +27,10 @@ export function MapCanvas({
   onSelect: (id: string) => void;
   /** 검색 결과에서 고른, 아직 지도에 없는 가게. 그 자리에만 핀을 세운다. */
   picked?: (Center & { name: string }) | undefined;
+  /** 현재 위치 보기로 확인한 내 위치. 파란 점으로 찍는다. */
+  location?: Center | undefined;
+  locating?: boolean;
+  onLocate?: (() => void) | undefined;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const [instance, setInstance] = useState<{ map: KakaoMap; sdk: KakaoMaps }>();
@@ -134,6 +142,18 @@ export function MapCanvas({
     marker.setZIndex(20);
     return () => marker.setMap(null);
   }, [instance, picked]);
+  useEffect(() => {
+    if (!instance || !location) return;
+    const marker = new instance.sdk.Marker({
+      map: instance.map,
+      position: new instance.sdk.LatLng(location.latitude, location.longitude),
+      title: "현재 위치",
+      clickable: false,
+      image: locationImage(instance.sdk),
+    });
+    marker.setZIndex(15);
+    return () => marker.setMap(null);
+  }, [instance, location]);
   return (
     <section className="map-pane" aria-label="가게 지도">
       <div ref={node} className="map-surface" aria-label="카카오 지도" />
@@ -174,24 +194,48 @@ export function MapCanvas({
           ))}
         </ul>
       )}
-      {instance && status === "ready" && (
-        <div className="map-zoom" aria-label="지도 확대·축소">
-          <button
-            aria-label="지도 확대"
-            onClick={() =>
-              instance.map.setLevel(Math.max(1, instance.map.getLevel() - 1))
-            }
-          >
-            ＋
-          </button>
-          <button
-            aria-label="지도 축소"
-            onClick={() =>
-              instance.map.setLevel(Math.min(14, instance.map.getLevel() + 1))
-            }
-          >
-            −
-          </button>
+      {status !== "loading" && (
+        <div className="map-tools">
+          {instance && status === "ready" && (
+            <div className="map-zoom" role="group" aria-label="지도 확대·축소">
+              <button
+                aria-label="지도 확대"
+                onClick={() =>
+                  instance.map.setLevel(
+                    Math.max(1, instance.map.getLevel() - 1),
+                  )
+                }
+              >
+                ＋
+              </button>
+              <button
+                aria-label="지도 축소"
+                onClick={() =>
+                  instance.map.setLevel(
+                    Math.min(14, instance.map.getLevel() + 1),
+                  )
+                }
+              >
+                −
+              </button>
+            </div>
+          )}
+          {onLocate && (
+            <button
+              className="map-locate"
+              aria-label="현재 위치 보기"
+              aria-busy={locating || undefined}
+              onClick={() => {
+                if (!locating) onLocate();
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.5" />
+                <circle cx="12" cy="12" r="2.2" className="dot" />
+                <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
+              </svg>
+            </button>
+          )}
         </div>
       )}
     </section>

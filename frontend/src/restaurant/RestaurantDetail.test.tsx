@@ -32,8 +32,8 @@ function show() {
 it("국내산으로 확인된 재료가 있는 품목만 보여 주고 상태 문구를 붙이지 않는다", async () => {
   vi.mocked(getRestaurant).mockResolvedValue({
     id: "shop",
-    name: "예시 김치찌개",
-    address: "서울 중구 예시로 12",
+    name: "가상 테스트 김치찌개",
+    address: "테스트 주소 12",
     businessStatus: "OPEN",
     scopes: [
       {
@@ -78,15 +78,13 @@ it("국내산으로 확인된 재료가 있는 품목만 보여 주고 상태 �
 it("국내산으로 확인된 재료가 하나도 없으면 정보가 없다고 알린다", async () => {
   vi.mocked(getRestaurant).mockResolvedValue({
     id: "shop",
-    name: "예시 김치찌개",
+    name: "가상 테스트 김치찌개",
     scopes: [{ id: "stew", name: "찌개 김치", usage: "STEW", origins: [] }],
     designations: [],
   });
   const { container } = show();
   expect(
-    await screen.findByText(
-      "아직 원산지 정보가 없어요. 그렇다고 수입산이라는 뜻은 아니에요.",
-    ),
+    await screen.findByText("아직 확인된 국산 재료 정보가 없어요."),
   ).toBeInTheDocument();
   expect(container.querySelector(".origin-board")).toBeNull();
 });

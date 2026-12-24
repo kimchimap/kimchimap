@@ -75,7 +75,7 @@ export function RegionSearch({
     } catch {
       if (current === generation.current)
         setNotice(
-          "지금은 지역을 검색할 수 없어요. 목록에서 지역을 고르거나 내 주변에서 찾아보세요.",
+          "지금은 지역을 검색할 수 없어요. 목록에서 지역을 고르거나 지도의 현재 위치 보기를 눌러 보세요.",
         );
     } finally {
       if (current === generation.current) setBusy(false);

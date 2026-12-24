@@ -20,18 +20,41 @@ test("로그인하지 않으면 첫 화면에 소개를 보여 주고 가게 정
   await expect(
     page.getByRole("link", { name: "카카오로 시작하기" }),
   ).toHaveCount(2);
-  await expect(page.getByText("예시로 만든 정보예요.")).toBeVisible();
+  await expect(
+    page.getByText("이용자들이 직접 제보하고 함께 나누는 지도예요."),
+  ).toBeVisible();
+  // 쓸데없는 이름표와 면책 문구를 두지 않는다.
+  await expect(page.locator("body")).not.toContainText(
+    /예시|개발 중|수입산|위생|식별 정보/,
+  );
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // 예시 지도의 핀이 가게 카드에 가려지지 않는다.
-  const card = (await page.locator(".intro-map .example-shop").boundingBox())!;
+  // 카카오 단추에는 글자 앞에 심볼이 있다.
+  await expect(
+    page
+      .getByRole("link", { name: "카카오로 시작하기" })
+      .first()
+      .locator("svg"),
+  ).toBeVisible();
+  // 처음 열 때의 등장이 끝난 뒤, 지도 그림의 핀이 가게 카드에 가려지지 않는다.
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations().map((animation) => animation.finished),
+    ),
+  );
+  const card = (await page.locator(".intro-map .sample-shop").boundingBox())!;
   for (const pin of await page.locator(".intro-map > img").all()) {
     const box = (await pin.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(card.y);
   }
   const nav = page.getByRole("navigation", { name: "회원 메뉴" });
   await expect(nav.getByRole("link", { name: "로그인" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "좋아요" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "마이페이지" })).toHaveCount(0);
   await noSidewaysScroll(page);
+  // 아래 구역은 화면에 들어올 때 한 번 나타난다.
+  const closing = page.locator(".intro-closing");
+  await closing.scrollIntoViewIfNeeded();
+  await expect(closing).toHaveClass(/is-shown/);
+  await expect(closing).toHaveCSS("opacity", "1");
   await page.screenshot({
     path: testInfo.outputPath("intro.png"),
     fullPage: true,
@@ -57,8 +80,9 @@ test("로그인하면 첫 화면이 실제 서버에 연결된 지도이고 가�
   await expect(
     page.getByText("서버에 연결됐어요.", { exact: true }),
   ).toContainText("서버에 연결됐어요.");
+  await expect(page.locator("body")).not.toContainText(/수입산|개발 중/);
   await expect(
-    page.getByText(/정보가 없다고 해서 수입산이라는 뜻은 아니에요/),
+    page.getByRole("button", { name: "현재 위치 보기" }),
   ).toBeVisible();
   await noSidewaysScroll(page);
   await page.screenshot({

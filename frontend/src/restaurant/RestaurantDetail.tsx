@@ -59,6 +59,12 @@ function OriginClaim({
       </p>
       {claim.publicSummary && <p>{claim.publicSummary}</p>}
       <dl className="evidence-dates">
+        {claim.reporterNickname && (
+          <>
+            <dt>제보자</dt>
+            <dd>{claim.reporterNickname}</dd>
+          </>
+        )}
         <dt>원산지 실제 관찰일</dt>
         <dd>{date(claim.observedAt, claim.observedPrecision)}</dd>
         <dt>원문 갱신일</dt>
@@ -168,9 +174,7 @@ export function RestaurantDetail({ id }: { id: string }) {
       <section>
         <h2>메뉴·용도별 원산지</h2>
         {!scopes.length && (
-          <p className="empty-message">
-            아직 원산지 정보가 없어요. 그렇다고 수입산이라는 뜻은 아니에요.
-          </p>
+          <p className="empty-message">아직 확인된 국산 재료 정보가 없어요.</p>
         )}
         {scopes.map((scope) => (
           <section className="origin-scope" key={scope.id}>

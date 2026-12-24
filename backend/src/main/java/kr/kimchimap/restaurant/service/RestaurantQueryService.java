@@ -90,7 +90,7 @@ public class RestaurantQueryService {
         scopeDtos,
         designations,
         asOf,
-        "원산지 표시는 실제 납품·위생·안전성 인증을 뜻하지 않습니다. 정보 없음은 수입산을 뜻하지 않습니다.");
+        "이용자 제보와 공개 자료로 모은 정보입니다. 실제와 다르면 정보 수정을 요청해 주세요.");
   }
 
   @Transactional(readOnly = true)
@@ -196,6 +196,7 @@ public class RestaurantQueryService {
         row.approvedAt(),
         row.validFrom(),
         row.validUntil(),
-        freshness);
+        freshness,
+        row.reporterNickname());
   }
 }

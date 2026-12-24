@@ -53,13 +53,19 @@ class MemberNotificationIntegrationTest extends ApplicationIntegrationSupport {
   void joinAndWithdrawalAreAnnouncedAfterCommitWithCurrentMemberCount() throws Exception {
     String subject = "test-notify-" + UUID.randomUUID();
     long before = count();
+    // 처음 로그인한 것만으로는 가입이 아니다. 닉네임을 정해야 가입으로 알린다.
     var member = members.loginWithVerifiedKakaoSubject(subject);
+    assertThat(OPERATIONS.awaitBriefly()).isNull();
+    String nickname = nickname();
+    members.saveProfile(member.id(), nickname, null, false);
     assertThat(OPERATIONS.await().body())
         .contains("[회원] 신규 가입")
         .contains("현재 전체 회원 수: " + (before + 1) + "명")
         .doesNotContain(subject)
+        .doesNotContain(nickname)
         .doesNotContain(member.id().toString());
     assertThat(members.loginWithVerifiedKakaoSubject(subject).id()).isEqualTo(member.id());
+    members.saveProfile(member.id(), nickname(), null, false);
     assertThat(OPERATIONS.awaitBriefly()).isNull();
     String access = jwt.issue(sessions.create(member).session());
     var response =
@@ -74,6 +80,11 @@ class MemberNotificationIntegrationTest extends ApplicationIntegrationSupport {
         .contains("[회원] 탈퇴")
         .contains("현재 전체 회원 수: " + before + "명");
     assertThat(count()).isEqualTo(before);
+    // 프로필 등록 전에 나간 계정은 가입한 적이 없으므로 탈퇴로도 알리지 않는다.
+    var unfinished = members.loginWithVerifiedKakaoSubject("test-notify-" + UUID.randomUUID());
+    members.changeSecurity(
+        unfinished.id(), "USER", "WITHDRAWN", "본인 회원 탈퇴", unfinished.id().toString());
+    assertThat(OPERATIONS.awaitBriefly()).isNull();
   }
 
   @Test
@@ -89,6 +100,7 @@ class MemberNotificationIntegrationTest extends ApplicationIntegrationSupport {
 
   private long count() {
     return jdbc.queryForObject(
-        "SELECT count(*) FROM app.member WHERE status<>'WITHDRAWN'", Long.class);
+        "SELECT count(*) FROM app.member WHERE provider='KAKAO' AND status<>'WITHDRAWN' AND nickname IS NOT NULL",
+        Long.class);
   }
 }

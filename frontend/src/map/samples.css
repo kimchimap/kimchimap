@@ -1,5 +1,5 @@
-/* 소개와 튜토리얼에 쓰는 예시 그림 */
-.example-shop {
+/* 소개와 튜토리얼에 쓰는 그림 */
+.sample-shop {
   display: block;
   padding: 16px;
   background: var(--surface);
@@ -7,15 +7,15 @@
   box-shadow: var(--shadow);
   text-align: left;
 }
-.example-shop small {
+.sample-shop small {
   display: block;
   color: var(--ink-soft);
   font-size: 14px;
 }
-.example-shop .origin-board {
+.sample-shop .origin-board {
   margin-top: 10px;
 }
-.example-pins {
+.sample-pins {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -25,54 +25,54 @@
   font-weight: 600;
   list-style: none;
 }
-.example-pins li {
+.sample-pins li {
   display: grid;
   gap: 8px;
   justify-items: center;
   color: var(--ink);
 }
-.example-search {
+.sample-search {
   display: grid;
   justify-items: center;
   gap: 12px;
   width: 100%;
 }
-.example-search > div {
+.sample-search > div {
   width: 100%;
   padding: 20px 24px;
   background: var(--surface);
   border-radius: 16px;
 }
-.example-search strong,
-.example-search small {
+.sample-search strong,
+.sample-search small {
   display: block;
 }
-.example-search small {
+.sample-search small {
   margin-top: 2px;
   color: var(--ink-soft);
   font-size: 13px;
   font-weight: 500;
 }
-.example-search span {
+.sample-search span {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 12px;
 }
-.example-search b {
+.sample-search b {
   padding: 12px 18px;
   background: var(--pepper);
   border-radius: 14px;
   color: white;
   font-size: 15px;
 }
-.example-search i {
+.sample-search i {
   padding: 12px 18px;
   font-size: 15px;
   font-style: normal;
   font-weight: 600;
 }
-.example-filter {
+.sample-filter {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   width: 100%;
@@ -86,11 +86,11 @@
   list-style: none;
   text-align: center;
 }
-.example-filter li {
+.sample-filter li {
   padding: 10px 4px;
   border-radius: 12px;
 }
-.example-filter .is-selected {
+.sample-filter .is-selected {
   background: var(--surface);
   box-shadow: 0 1px 4px rgb(37 40 45 / 14%);
   color: var(--pepper);

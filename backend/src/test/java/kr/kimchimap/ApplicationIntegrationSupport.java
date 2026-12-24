@@ -125,6 +125,17 @@ public abstract class ApplicationIntegrationSupport {
         : sessions.create(member);
   }
 
+  /** 닉네임까지 정해 가입을 마친 회원을 만든다. 가입을 마치기 전에는 가입에 필요한 요청만 받기 때문이다. */
+  protected static MemberIdentity join(MemberService members, String subject) {
+    var member = members.loginWithVerifiedKakaoSubject(subject);
+    members.saveProfile(member.id(), nickname(), null, false);
+    return members.requireActive(member.id());
+  }
+
+  protected static String nickname() {
+    return "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 11);
+  }
+
   /** 조회는 DB 시각으로 공개 여부를 판단하므로 컨테이너와 이 컴퓨터의 시계가 달라도 흔들리지 않게 한다. */
   protected Instant databaseNow() {
     return jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", OffsetDateTime.class).toInstant();
@@ -147,9 +158,7 @@ public abstract class ApplicationIntegrationSupport {
           "Bearer "
               + viewerTokens.issue(
                   viewerSessions
-                      .create(
-                          viewerAccounts.loginWithVerifiedKakaoSubject(
-                              "test-viewer-" + UUID.randomUUID()))
+                      .create(join(viewerAccounts, "test-viewer-" + UUID.randomUUID()))
                       .session());
     return viewer;
   }

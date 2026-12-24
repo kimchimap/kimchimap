@@ -10,6 +10,7 @@ import kr.kimchimap.auth.service.AuthCookies;
 import kr.kimchimap.auth.service.JwtService;
 import kr.kimchimap.auth.service.SessionService;
 import kr.kimchimap.global.web.ApiException;
+import kr.kimchimap.member.service.MemberService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -23,15 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
   public record CsrfResponse(String token, String headerName) {}
 
-  public record MemberResponse(UUID id, String role) {}
+  public record MemberResponse(
+      UUID id, String role, boolean registered, String nickname, UUID avatarMediaId) {}
 
   public record AccessTokenResponse(String accessToken, String tokenType) {}
 
   private final SessionService sessions;
   private final JwtService jwt;
   private final AuthCookies cookies;
+  private final MemberService members;
 
-  public AuthController(SessionService sessions, JwtService jwt, AuthCookies cookies) {
+  public AuthController(
+      SessionService sessions, JwtService jwt, AuthCookies cookies, MemberService members) {
+    this.members = members;
     this.sessions = sessions;
     this.jwt = jwt;
     this.cookies = cookies;
@@ -86,7 +91,13 @@ public class AuthController {
   public MemberResponse me(
       @AuthenticationPrincipal AuthenticatedMember member, HttpServletResponse response) {
     response.setHeader("Cache-Control", "no-store");
-    return new MemberResponse(member.memberId(), member.role());
+    var profile = members.profile(member.memberId());
+    return new MemberResponse(
+        member.memberId(),
+        member.role(),
+        member.registered(),
+        profile.nickname(),
+        profile.avatarMediaId());
   }
 
   @DeleteMapping("/api/v1/members/me")

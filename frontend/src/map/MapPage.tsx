@@ -42,6 +42,7 @@ export function MapPage() {
   const [expanded, setExpanded] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
   const [locating, setLocating] = useState(false);
+  const [location, setLocation] = useState<Center>();
   const [tutorial, setTutorial] = useState(() => !tutorialSeen());
   const generation = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -132,11 +133,12 @@ export function MapPage() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         if (current !== generation.current) return;
-        moveTo({
+        const here = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-        });
-        setMode("radius");
+        };
+        moveTo(here);
+        setLocation(here);
       },
       (error) => {
         if (current !== generation.current) return;
@@ -179,9 +181,6 @@ export function MapPage() {
               setPickedPlace(place);
             }}
           />
-          <button onClick={locate} disabled={locating}>
-            {locating ? "위치 확인 중…" : "내 주변 찾기"}
-          </button>
         </div>
         <OriginFilters
           value={filters}
@@ -217,9 +216,9 @@ export function MapPage() {
             </label>
           )}
         </OriginFilters>
-        {locationNotice && (
+        {(locating || locationNotice) && (
           <p role="status" className="location-notice">
-            {locationNotice}
+            {locating ? "현재 위치를 확인하고 있어요." : locationNotice}
           </p>
         )}
         {pickedPlace && (
@@ -248,6 +247,9 @@ export function MapPage() {
             select(id);
           }}
           picked={pickedPlace}
+          location={location}
+          locating={locating}
+          onLocate={locate}
         />
         <section
           ref={sheet}
@@ -433,10 +435,6 @@ export function MapPage() {
                   </>
                 )}
                 <div className="data-notice">
-                  <p>
-                    정보가 없다고 해서 수입산이라는 뜻은 아니에요. 원산지 정보가
-                    식품의 위생이나 안전성을 인증하는 것도 아니에요.
-                  </p>
                   <Link to="/about/data">정보 확인 기준</Link>
                   <button type="button" onClick={() => setTutorial(true)}>
                     이용 방법 다시 보기

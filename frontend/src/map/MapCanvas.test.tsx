@@ -190,3 +190,72 @@ it("지도를 불러오지 못하면 핀 범례를 보여 주지 않는다", asy
   ).toBeVisible();
   expect(screen.queryByRole("list", { name: "지도 핀 안내" })).toBeNull();
 });
+it("현재 위치 보기 단추로 위치를 묻고, 받은 자리에 가게 핀과 다른 파란 점을 하나 찍는다", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const markers: { title: string; image: { source: string } }[] = [];
+  const point = { getLat: () => 37.56, getLng: () => 126.97 };
+  const sdk = {
+    Map: class {
+      getBounds = () => ({
+        getSouthWest: () => point,
+        getNorthEast: () => point,
+      });
+      getCenter = () => point;
+      setCenter() {}
+      relayout() {}
+    },
+    LatLng: class {},
+    Size: class {},
+    Point: class {},
+    MarkerImage: class {
+      constructor(public source: string) {}
+    },
+    Marker: class {
+      constructor(options: { title: string; image: { source: string } }) {
+        markers.push(options);
+      }
+      setMap() {}
+      setZIndex() {}
+      setOpacity() {}
+    },
+    event: { addListener() {}, removeListener() {} },
+  } as unknown as KakaoMaps;
+  vi.mocked(loadMapSdk).mockResolvedValue(sdk);
+  const locate = vi.fn();
+  const view = (
+    location?: { latitude: number; longitude: number },
+    locating = false,
+  ) => (
+    <MapCanvas
+      center={{ latitude: 37.56, longitude: 126.97 }}
+      items={[]}
+      selected=""
+      onBounds={() => {}}
+      onSelect={() => {}}
+      location={location}
+      locating={locating}
+      onLocate={locate}
+    />
+  );
+  const { rerender } = render(view());
+  const button = await screen.findByRole("button", { name: "현재 위치 보기" });
+  expect(markers).toHaveLength(0);
+  button.click();
+  expect(locate).toHaveBeenCalledTimes(1);
+  // 확인하는 동안에는 다시 눌러도 또 묻지 않는다.
+  rerender(view(undefined, true));
+  expect(button).toHaveAttribute("aria-busy", "true");
+  button.click();
+  expect(locate).toHaveBeenCalledTimes(1);
+  rerender(view({ latitude: 37.5, longitude: 127.03 }));
+  await waitFor(() => expect(markers).toHaveLength(1));
+  expect(markers[0]!.title).toBe("현재 위치");
+  expect(decodeURIComponent(markers[0]!.image.source)).toContain("#2f6fed");
+  expect(button).not.toHaveAttribute("aria-busy");
+});

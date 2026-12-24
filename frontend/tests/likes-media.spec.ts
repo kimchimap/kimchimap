@@ -45,7 +45,7 @@ test("통제된 회원 화면에서 좋아요를 해제했다가 되돌리고 �
   await page.route("**/api/v1/restaurants/test-restaurant/likes", (route) =>
     route.fulfill({ json: { count: saved ? 1 : 0 } }),
   );
-  await page.goto("/likes");
+  await page.goto("/mypage");
   await expect(
     page.getByRole("link", { name: "가상 테스트 좋아요 업소" }),
   ).toBeVisible();
