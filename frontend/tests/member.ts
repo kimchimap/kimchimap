@@ -1,7 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 
 // 통제된 인증 응답으로 회원이나 관리자로 로그인한 상태를 만든다.
-export async function signIn(page: Page, role: "USER" | "ADMIN" = "USER") {
+// 처음 지도를 열 때 뜨는 튜토리얼은 그것을 보는 검사에서만 남긴다.
+export async function signIn(
+  page: Page,
+  role: "USER" | "ADMIN" = "USER",
+  tutorial: "seen" | "new" = "seen",
+) {
+  if (tutorial === "seen")
+    await page.addInitScript(() =>
+      localStorage.setItem("km-tutorial-seen", "1"),
+    );
   await page.route("**/api/v1/auth/csrf", (route) =>
     route.fulfill({ json: { token: "test-csrf", headerName: "X-CSRF-TOKEN" } }),
   );

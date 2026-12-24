@@ -1205,14 +1205,8 @@
           "ingredientName": {
             "type": "string"
           },
-          "reason": {
-            "type": "string"
-          },
           "selectedRecordId": {
             "format": "uuid",
-            "type": "string"
-          },
-          "status": {
             "type": "string"
           }
         },
@@ -1438,6 +1432,54 @@
         ],
         "type": "object"
       },
+      "PlaceCandidate": {
+        "properties": {
+          "latitude": {
+            "format": "double",
+            "maximum": 39.5,
+            "minimum": 32,
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "maximum": 132,
+            "minimum": 124,
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "placeId": {
+            "pattern": "[0-9]{1,20}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "name",
+          "placeId"
+        ],
+        "type": "object"
+      },
+      "PlaceLookup": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceCandidate"
+            },
+            "maxItems": 15,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "type": "object"
+      },
       "ProposedRestaurant": {
         "properties": {
           "address": {
@@ -1466,6 +1508,10 @@
             "maxLength": 64,
             "minLength": 0,
             "type": "string"
+          },
+          "placeId": {
+            "pattern": "[0-9]{1,20}",
+            "type": "string"
           }
         },
         "required": [
@@ -1474,6 +1520,29 @@
           "longitude",
           "name"
         ],
+        "type": "object"
+      },
+      "RegisteredPlace": {
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "restaurantId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RegisteredPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegisteredPlace"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "ReportClaim": {
@@ -1988,6 +2057,9 @@
             "type": "number"
           },
           "name": {
+            "type": "string"
+          },
+          "placeUrl": {
             "type": "string"
           },
           "scopes": {
@@ -3407,6 +3479,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "catalog-controller"
         ]
@@ -3430,6 +3507,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "catalog-controller"
         ]
@@ -4091,6 +4173,41 @@
         ]
       }
     },
+    "/api/v1/restaurants/places": {
+      "post": {
+        "operationId": "places",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceLookup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredPlaces"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "tags": [
+          "restaurant-controller"
+        ]
+      }
+    },
     "/api/v1/restaurants/search": {
       "post": {
         "operationId": "search",
@@ -4116,6 +4233,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "map-search-controller"
         ]
@@ -4147,6 +4269,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "restaurant-controller"
         ]
@@ -4178,8 +4305,13 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
-          "public-like-controller"
+          "like-count-controller"
         ]
       }
     },

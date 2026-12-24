@@ -51,18 +51,19 @@ class DomesticPublicationIntegrationTest extends ApplicationIntegrationSupport {
             new SearchRequest.Center(35.2, 129.1), null, 100d, List.of(), null, null, 20, null);
     String token = token(false);
     assertThat(search.search(request).items()).isEmpty();
-    assertThat(get("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
     assertThat(call("PUT", "/api/v1/likes/" + id, token, null).statusCode()).isEqualTo(404);
     UUID unknownScope =
         DomesticOriginFixture.add(jdbc, transactions, id, "UNKNOWN", "napa-cabbage");
     DomesticOriginFixture.add(jdbc, transactions, id, "KIMCHI", "rice");
     assertThat(search.search(request).items()).isEmpty();
-    assertThat(get("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
     assertThat(call("PUT", "/api/v1/likes/" + id, token, null).statusCode()).isEqualTo(404);
     UUID record = DomesticOriginFixture.addKimchi(jdbc, transactions, id);
     assertThat(search.search(request).items()).extracting(item -> item.id()).containsExactly(id);
-    assertThat(get("/api/v1/restaurants/" + id).statusCode()).isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + id).body()).doesNotContain(unknownScope.toString());
+    assertThat(memberGet("/api/v1/restaurants/" + id).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + id).body())
+        .doesNotContain(unknownScope.toString());
     var cabbageOnly =
         new SearchRequest(
             request.center(),
@@ -88,7 +89,7 @@ class DomesticPublicationIntegrationTest extends ApplicationIntegrationSupport {
         "INSERT INTO app.origin_withdrawal(record_id,reason,actor_reference,withdrawn_at) VALUES (?,'테스트 마지막 국내산 근거 철회','test-admin',CURRENT_TIMESTAMP)",
         record);
     assertThat(search.search(request).items()).isEmpty();
-    assertThat(get("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + id).statusCode()).isEqualTo(404);
     assertThat(call("GET", "/api/v1/likes", token, null).body()).doesNotContain(id.toString());
   }
 

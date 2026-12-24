@@ -7,7 +7,7 @@ V1은 PostGIS 확장 존재를 검증한다. V2는 업소·외부 ID·scope·식
 | 테이블 개념 | 필수 내용·제약 |
 | --- | --- |
 | restaurant | 이름, 정규/원문 주소, 영업 상태, location, 좌표 검증 상태, version |
-| restaurant_external_id | source_id + external_id UNIQUE, restaurant FK, 원천 상태 |
+| restaurant_external_id | source_id + external_id UNIQUE, restaurant FK, 원천 상태. `KAKAO_PLACE` 출처(V22)는 검색으로 제보한 가게의 카카오 장소 ID를 담아 같은 장소를 한 번만 등록하게 한다 |
 | serving_scope | restaurant FK, 메뉴/제공 품목, 용도(SIDE_DISH/STEW/OTHER/UNKNOWN), 원문명, 범위 명시 수준 |
 | ingredient | 확장 가능한 code UNIQUE, 한국어명, 범주, 활성 상태 |
 | origin_record | scope FK, ingredient FK, 원문, 분류, evidence/source FK, 검수·유효·분쟁 상태, revision, supersedes FK |

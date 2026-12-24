@@ -18,9 +18,10 @@ test("로그인 안내는 서버 OAuth 진입 경로와 키보드 동선을 제�
       () => document.documentElement.scrollWidth > innerWidth,
     ),
   ).toBe(false);
-  await page.getByRole("link", { name: "로그인 없이 둘러보기" }).click();
+  await page.getByRole("link", { name: "국산김치맵 소개 보기" }).click();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "우리 동네 김치",
+    "국산 김치를 쓰는 식당을",
   );
 });
 
@@ -45,20 +46,38 @@ test("통제된 인증 응답으로 복구하고 로그아웃한다", async ({ p
   await page.route("**/api/v1/auth/logout", (route) =>
     route.fulfill({ status: 204 }),
   );
+  // 지도 검색은 로그인한 요청이라, 통제된 토큰으로는 실제 서버에 보내지 않는다.
+  await page.route("**/api/v1/restaurants/search", (route) =>
+    route.fulfill({ json: { items: [], truncated: false } }),
+  );
   await page.goto("/auth/complete");
   await expect(page).toHaveURL("/");
-  await openMemberMenu(page);
-  await expect(
-    page.getByRole("button", { name: "로그아웃", exact: true }),
-  ).toBeVisible();
+  // 로그인하고 처음 보는 지도에는 튜토리얼이 뜬다. 이때까지 브라우저 저장소에 남긴 것이 없다.
+  await expect(page.getByRole("dialog")).toBeVisible();
   expect(refreshes).toBe(1);
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
+  await page.getByRole("button", { name: "건너뛰기" }).click();
+  // 튜토리얼을 봤다는 표시만 남고, 토큰이나 회원 정보는 남지 않는다.
+  expect(
+    await page.evaluate(() => [
+      Object.entries(localStorage),
+      sessionStorage.length,
+    ]),
+  ).toEqual([[["km-tutorial-seen", "1"]], 0]);
+  await openMemberMenu(page);
+  await expect(
+    page.getByRole("button", { name: "로그아웃", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "로그인", exact: true }),
   ).toBeVisible();
+  // 로그아웃하면 첫 화면이 지도에서 소개로 바뀐다.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "국산 김치를 쓰는 식당을",
+  );
 });
 
 test("좁은 화면에서는 회원 메뉴를 단추 하나로 접고 키보드로 여닫는다", async ({

@@ -4,8 +4,8 @@
 
 | 기능 | 리소스·경계 |
 | --- | --- |
-| 공개 검색·상세 | POST /restaurants/search, GET /restaurants/{id}, GET /restaurants/{id}/likes |
-| 카탈로그 | GET /catalogs/ingredients, /catalogs/countries |
+| 검색·상세(로그인 필요) | POST /restaurants/search, POST /restaurants/places, GET /restaurants/{id}, GET /restaurants/{id}/likes |
+| 카탈로그(로그인 필요) | GET /catalogs/ingredients, /catalogs/countries |
 | 인증 | GET /auth/login/kakao, /auth/callback/kakao, /auth/csrf; POST /auth/refresh, /auth/logout, /auth/logout-all |
 | 관리자 로그인 | POST /auth/admin/password, /auth/admin/code |
 | 회원 | GET/DELETE /members/me |
@@ -19,7 +19,9 @@
 | 원산지·지정·매칭 | /admin/origins, /admin/origin-corrections, /admin/designations, /admin/matches |
 | 수집 | /admin/ingestion/sources, /jobs 및 상세·events·quarantines, POST /sources/{id}/runs |
 
-## 공개 조회
+## 검색과 상세 조회
+
+검색, 장소 등록 여부, 가게 상세, 좋아요 수, 카탈로그는 로그인한 회원의 Bearer 토큰이 있어야 한다. 토큰 없는 GET은 401 `AUTHENTICATION_REQUIRED`, 토큰 없는 POST는 403 `ACCESS_DENIED`다. 로그인 없이 열린 것은 로그인 절차, `GET /system/status`, `GET /media/{id}/public`뿐이다([결정](decisions/0027-login-required-home.md)).
 
 지도 영역 또는 반경과 원산지 groups를 함께 받는다. 현재 화면은 동일 김치 scope의 배추/고춧가루 DOMESTIC 조건을 구성한다. 서로 다른 재료는 AND, 같은 조건 안 복수 국가는 OR다. 혼합·미확인·분쟁·만료는 순수 국내산 조건에 해당하지 않는다. SQL 파라미터를 바인딩하고 공간 계산은 DB에서 수행한다.
 
@@ -27,7 +29,7 @@
 
 검색 결과의 각 업소는 지도 핀에 쓸 `markerIngredientIds`를 함께 받는다. 대표 김치 품목 하나에서 현재 공개되고 상충 없는 기록이 순수 국내산(`DOMESTIC`)인 배추·고춧가루의 식재료 ID이며 배추, 고춧가루 순서다. 두 ID가 함께 오는 것은 같은 품목에서 두 재료가 모두 국내산일 때뿐이고, 서로 다른 품목의 재료를 합치지 않는다. 대표 품목은 조건에 맞은 품목(조건이 없으면 업소의 확인된 김치 품목) 중 두 재료 국내산, 배추만, 고춧가루만 순으로 고른다. 미확인·혼합·수입·상충·만료·비공개·기록 없음은 넣지 않으므로 빈 목록일 수 있다. 근거 종류·관찰일 조건은 대표 품목을 고르는 데만 쓰이고 재료별 판정을 바꾸지 않는다. 판정과 대표 선택의 근거는 [재료별 지도 핀 결정](decisions/0020-ingredient-markers.md)에 있다. 페이지 크기·정렬·cursor는 그대로다.
 
-상세는 원산지 관찰일·원문 갱신일·수집일·마지막 수집 성공일·검토일·승인일을 구분한다. Claim.approvedAt은 실제 제보 승인 이력이며 수집일로 대체하지 않는다. 지정 정보는 별도 적용 품목·기준·지정일을 유지한다. 연락처 contact는 검증된 display/number/sourceName이며 출처의 재게시 허가가 없으면 공개하지 않는다.
+상세의 `scopes[].origins`는 검색과 같은 조건으로 지금 국내산이 확인된 재료만 담는다. 수입·혼합·미확인·상충·만료·철회만 남은 재료는 빠지고 그런 품목의 `origins`는 빈 배열이다. `claims`는 지금 유효한 공개 기록만 담는다([결정](decisions/0026-domestic-only-detail.md)). 상세는 원산지 관찰일·원문 갱신일·수집일·마지막 수집 성공일·검토일·승인일을 구분한다. Claim.approvedAt은 실제 제보 승인 이력이며 수집일로 대체하지 않는다. 지정 정보는 별도 적용 품목·기준·지정일을 유지한다. 연락처 contact는 검증된 display/number/sourceName이며 출처의 재게시 허가가 없으면 공개하지 않는다.
 
 ## 인증·오류
 
@@ -39,9 +41,13 @@
 
 오류는 application/problem+json의 한국어 안내·안정적인 code·traceId·필드 오류를 제공한다. 400 입력, 401 인증, 403 인가/CSRF, 404 비공개/미존재, 409 버전, 413 크기, 415 형식, 422 처리 불가, 429 제한, 503 의존 장애를 구분한다. 내부 SQL·Entity·스택·토큰은 노출하지 않는다. 인증·개인 자료는 no-store다.
 
+## 검색한 장소의 등록 여부
+
+`POST /restaurants/places`는 카카오 장소 검색 결과(`places` 1~15개, 각 `placeId`·`name`·`latitude`·`longitude`) 가운데 이미 공개된 가게를 `items[{placeId, restaurantId}]`로 돌려준다. 장소 ID로 등록한 가게를 먼저 찾고, 없으면 공백과 대소문자를 뺀 이름이 같고 100m 안에 있는 가게를 찾는다. 로그인과 CSRF 토큰 없이 부르며 지도 검색과 같은 요청 제한(429 `SEARCH_RATE_LIMITED`)을 받는다. 공개 상세의 `placeUrl`은 장소 ID로 등록한 가게에만 있는 카카오맵 주소다. 근거는 [결정 0025](decisions/0025-place-search-report.md)에 있다.
+
 ## 제보·신고·정정
 
-제보 생성은 UUID Idempotency-Key와 기존 restaurantId 또는 newRestaurant 중 하나를 요구한다. 신규 정보는 이름·주소·선택 좌표·선택 업소 전화번호이며 승인 전에는 업소를 생성하지 않는다. 표시판 사진·공개 동의·관찰일·같은 품목의 원산지 주장을 받는다. UI는 현재 김치 두 재료만 선택하고 내부 모델의 확장 가능한 카탈로그는 유지한다.
+제보 생성은 UUID Idempotency-Key와 기존 restaurantId 또는 newRestaurant 중 하나를 요구한다. 신규 정보는 이름·주소·선택 좌표·선택 업소 전화번호와 검색으로 고른 가게의 카카오 장소 ID(`placeId`, 선택)이며 승인 전에는 업소를 생성하지 않는다. 승인할 때 같은 장소 ID의 공개 가게가 있으면 그 가게에 원산지를 더하고, 비공개 가게이거나 이름이 같은 가게가 같은 주소나 100m 안에 있으면 409 `RESTAURANT_MATCH_REQUIRED`다. 표시판 사진·공개 동의·관찰일·같은 품목의 원산지 주장을 받는다. UI는 현재 김치 두 재료만 선택하고 내부 모델의 확장 가능한 카탈로그는 유지한다.
 
 제보 상세 응답(`ReportView`, 본인·관리자 공통)은 `restaurantName`·`restaurantAddress`를 함께 준다. 이미 있는 가게 제보와 승인된 제보는 등록된 가게의 현재 이름·주소이고, 아직 가게가 만들어지지 않은 신규 위치 제보는 제출본에 적힌 이름·주소다. 두 필드는 선택 값이며 좌표·전화번호는 기존처럼 제출본에서 읽는다.
 

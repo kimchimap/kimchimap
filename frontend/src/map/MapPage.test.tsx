@@ -27,6 +27,7 @@ vi.mock("../restaurant/RestaurantDetail", () => ({
   RestaurantDetail: ({ id }: { id: string }) => <h1>테스트 상세 {id}</h1>,
 }));
 beforeEach(() => {
+  localStorage.setItem("km-tutorial-seen", "1");
   vi.mocked(searchRestaurants).mockReset();
   vi.stubGlobal(
     "fetch",
@@ -50,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 function show() {
-  render(
+  return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -287,4 +288,31 @@ it("다른 지역으로 이동하면 이전 업소 상세와 제보 위치를 �
   expect(
     screen.queryByRole("link", { name: "이 위치 제보하기" }),
   ).not.toBeInTheDocument();
+});
+
+it("처음 지도를 열면 튜토리얼이 뜨고, 닫은 뒤에는 다시 뜨지 않는다", async () => {
+  localStorage.removeItem("km-tutorial-seen");
+  vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
+  const user = userEvent.setup();
+  const first = show();
+  expect(
+    screen.getByRole("dialog", { name: "핀으로 국산 재료를 구분해요" }),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "건너뛰기" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(localStorage.getItem("km-tutorial-seen")).toBe("1");
+  first.unmount();
+  show();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("이미 본 사람도 목록 아래에서 이용 방법을 다시 볼 수 있다", async () => {
+  vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
+  const user = userEvent.setup();
+  show();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "이용 방법 다시 보기" }));
+  expect(
+    screen.getByRole("dialog", { name: "핀으로 국산 재료를 구분해요" }),
+  ).toBeInTheDocument();
 });

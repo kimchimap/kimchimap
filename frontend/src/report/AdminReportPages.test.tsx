@@ -254,6 +254,25 @@ it("제보 내용은 혼합을 국내산으로 보이게 하지 않고 나라 �
   expect(getRestaurant).not.toHaveBeenCalled();
 });
 
+it("검색으로 고른 가게 제보는 카카오맵에서 가게를 확인할 수 있게 한다", async () => {
+  const pending = report();
+  delete pending.restaurantId;
+  delete pending.submission!.restaurantId;
+  pending.submission!.newRestaurant = {
+    name: "가상 테스트 가게",
+    address: "테스트 주소",
+    latitude: 37.5,
+    longitude: 127,
+    placeId: "12345",
+  };
+  vi.mocked(getReport).mockResolvedValue(pending);
+  show("/admin/reports/test-report");
+  expect(await screen.findByText("검색한 새 가게 제보")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "카카오맵에서 가게 확인하기" }),
+  ).toHaveAttribute("href", "https://place.map.kakao.com/12345");
+});
+
 it("승인은 필수 확인과 사유가 없으면 보내지 않고, 팝업에서 확인한 뒤에만 보낸다", async () => {
   vi.mocked(getReport).mockResolvedValue(report());
   vi.mocked(sendReport).mockRejectedValue(new ApiError(409));
@@ -374,7 +393,7 @@ it("이름과 주소가 같은 가게가 있어 승인이 거절되면 먼저 �
       name: "승인하기",
     }),
   );
-  await screen.findByText(/이름과 주소가 같은 가게가 이미 있어서/);
+  await screen.findByText(/같은 가게로 보이는 곳이 이미 있어서/);
   expect(await formAlert()).toHaveTextContent("새 가게로 승인할 수 없어요.");
   expect(screen.queryByText(/먼저 처리했어요/)).not.toBeInTheDocument();
   expect(

@@ -25,8 +25,10 @@ public class SearchRateLimitFilter extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
+    String path = request.getServletPath();
     return !request.getMethod().equals("POST")
-        || !request.getServletPath().equals("/api/v1/restaurants/search");
+        || !(path.equals("/api/v1/restaurants/search")
+            || path.equals("/api/v1/restaurants/places"));
   }
 
   @Override

@@ -72,11 +72,9 @@ public class SecurityConfiguration {
             csrf.csrfTokenRepository(csrfTokens)
                 .ignoringRequestMatchers(
                     request ->
-                        request.getMethod().equals("POST")
-                                && request.getServletPath().equals("/api/v1/restaurants/search")
-                            || !request.getServletPath().startsWith("/api/v1/auth/")
-                                && request.getHeader("Authorization") != null
-                                && request.getHeader("Authorization").startsWith("Bearer ")));
+                        !request.getServletPath().startsWith("/api/v1/auth/")
+                            && request.getHeader("Authorization") != null
+                            && request.getHeader("Authorization").startsWith("Bearer ")));
     http.authorizeHttpRequests(
         requests -> {
           requests
@@ -105,16 +103,20 @@ public class SecurityConfiguration {
               .requestMatchers(
                   "/api/v1/likes", "/api/v1/likes/**", "/api/v1/media", "/api/v1/media/**")
               .authenticated();
-          requests.requestMatchers(HttpMethod.POST, "/api/v1/restaurants/search").permitAll();
+          requests.requestMatchers(HttpMethod.GET, "/api/v1/system/status").permitAll();
+          // 지도와 가게 정보는 로그인한 회원에게만 준다.
+          requests
+              .requestMatchers(
+                  HttpMethod.POST, "/api/v1/restaurants/search", "/api/v1/restaurants/places")
+              .authenticated();
           requests
               .requestMatchers(
                   HttpMethod.GET,
-                  "/api/v1/system/status",
                   "/api/v1/catalogs/ingredients",
                   "/api/v1/catalogs/countries",
                   "/api/v1/restaurants/{id}",
                   "/api/v1/restaurants/{id}/likes")
-              .permitAll();
+              .authenticated();
           if (environment.matchesProfiles("local", "test")
               && !environment.matchesProfiles("prod")) {
             requests.requestMatchers("/v3/api-docs/**").permitAll();

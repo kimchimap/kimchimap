@@ -21,6 +21,7 @@ import { getRestaurant } from "../api/client";
 import type { components } from "../api/generated";
 import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { LocationPreview } from "../map/LocationPreview";
+import { placeUrl } from "./place";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { formatDay, formatPlainDay } from "../ui/dates";
 import { SelectField, TextAreaField } from "../ui/Field";
@@ -218,7 +219,14 @@ function ReportDetail({ id }: { id: string }) {
       </div>
       <Facts
         rows={[
-          ["제보 종류", place ? "새 위치 제보" : "이미 있는 가게 제보"],
+          [
+            "제보 종류",
+            place?.placeId
+              ? "검색한 새 가게 제보"
+              : place
+                ? "새 위치 제보"
+                : "이미 있는 가게 제보",
+          ],
           ...(address ? ([["주소", address]] as [string, string][]) : []),
           ...(place?.phone
             ? ([["전화번호", place.phone]] as [string, string][])
@@ -235,11 +243,23 @@ function ReportDetail({ id }: { id: string }) {
           <Facts
             rows={[
               [
-                "찍은 위치",
+                place.placeId ? "검색한 장소 위치" : "찍은 위치",
                 `위도 ${place.latitude.toFixed(5)}, 경도 ${place.longitude.toFixed(5)}`,
               ],
             ]}
           />
+          {place.placeId && (
+            <p>
+              제보한 분이 카카오 장소 검색에서 고른 가게예요.{" "}
+              <a
+                href={placeUrl(place.placeId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                카카오맵에서 가게 확인하기
+              </a>
+            </p>
+          )}
         </>
       )}
       <section className="admin-section">
@@ -463,7 +483,7 @@ function ReviewForm({
         codes: {
           RESTAURANT_MATCH_REQUIRED: {
             message:
-              "이름과 주소가 같은 가게가 이미 있어서 새 가게로 승인할 수 없어요. 가게 정보 정정에서 기존 가게를 찾아 확인해 주세요.",
+              "같은 가게로 보이는 곳이 이미 있어서 새 가게로 승인할 수 없어요. 이름이 같고 주소가 같거나 100m 안에 있는 가게를 가게 정보 정정에서 찾아 확인해 주세요.",
             conflict: false,
           },
         },

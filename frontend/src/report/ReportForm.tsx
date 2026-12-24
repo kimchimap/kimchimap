@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { getRestaurant } from "../api/client";
 import { PhotoUpload } from "../media/PhotoUpload";
 import { ClaimEditor, type ClaimErrors } from "./ClaimEditor";
+import { placeUrl, type SearchedPlace } from "./place";
 import {
   getCatalogs,
   reportError,
@@ -87,10 +88,13 @@ export function ReportForm({
   restaurantId,
   existing,
   location,
+  place,
   onSaved,
 }: {
   restaurantId?: string;
   location?: { latitude: number; longitude: number };
+  /** 검색으로 고른 가게. 이름과 주소를 제보자가 적지 않는다. */
+  place?: SearchedPlace;
   existing?: Report;
   onSaved?: () => void;
 }) {
@@ -101,14 +105,16 @@ export function ReportForm({
       existing?.submission ?? {
         ...(restaurantId
           ? { restaurantId }
-          : {
-              newRestaurant: {
-                name: "",
-                address: "",
-                latitude: location?.latitude ?? 0,
-                longitude: location?.longitude ?? 0,
-              },
-            }),
+          : place
+            ? { newRestaurant: place }
+            : {
+                newRestaurant: {
+                  name: "",
+                  address: "",
+                  latitude: location?.latitude ?? 0,
+                  longitude: location?.longitude ?? 0,
+                },
+              }),
         scopeName: "",
         usage: "SIDE_DISH",
         observedOn: "",
@@ -230,7 +236,24 @@ export function ReportForm({
         released={released}
         title="작성하던 제보를 두고 나갈까요?"
       />
-      {draft.newRestaurant ? (
+      {draft.newRestaurant?.placeId ? (
+        <div className="form-subject">
+          <h2>{draft.newRestaurant.name}</h2>
+          <p>{draft.newRestaurant.address}</p>
+          {draft.newRestaurant.phone && <p>{draft.newRestaurant.phone}</p>}
+          <p className="field-help">
+            카카오 장소 검색에서 고른 가게예요. 이름과 주소는 적지 않아도 돼요.
+            관리자가 표시판을 확인하고 승인하면 지도에 올라가요.
+          </p>
+          <a
+            href={placeUrl(draft.newRestaurant.placeId)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            카카오맵에서 이 가게 보기
+          </a>
+        </div>
+      ) : draft.newRestaurant ? (
         <fieldset disabled={busy}>
           <legend>새 가게 정보</legend>
           <dl className="picked-location">

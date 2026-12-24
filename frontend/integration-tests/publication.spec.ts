@@ -3,10 +3,19 @@ import type { Report } from "../src/report/api";
 import { openMemberMenu } from "../tests/member";
 import { oneTimeCode } from "./one-time-code";
 
-async function login(page: Page) {
+async function login(page: Page, first = false) {
   await page.goto("/login");
   await page.getByRole("link", { name: "카카오로 로그인" }).click();
   await page.getByRole("link", { name: "테스트 회원", exact: true }).click();
+  if (first) {
+    // 처음 로그인해 지도를 열면 튜토리얼이 뜬다. 끝까지 넘겨야 지도를 쓸 수 있다.
+    const tutorial = page.getByRole("dialog");
+    await expect(tutorial.getByText("1 / 4")).toBeVisible();
+    for (let step = 0; step < 3; step++)
+      await tutorial.getByRole("button", { name: "다음" }).click();
+    await tutorial.getByRole("button", { name: "시작하기" }).click();
+    await expect(tutorial).toHaveCount(0);
+  }
   const nav = await openMemberMenu(page);
   await expect(nav.getByRole("link", { name: "계정 관리" })).toBeVisible();
 }
@@ -43,7 +52,12 @@ async function logout(page: Page) {
 test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오류 신고를 연결한다", async ({
   page,
 }) => {
-  await login(page);
+  // 로그인하기 전의 첫 화면은 지도가 아니라 소개다.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "국산 김치를 쓰는 식당을",
+  );
+  await login(page, true);
   const name = `테스트 가상 김치 가게 ${crypto.randomUUID().slice(0, 8)}`;
   await page.goto("/reports/new?latitude=37.5665&longitude=126.978");
   await page.getByLabel("가게 이름").fill(name);
@@ -156,6 +170,12 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await expect(page).toHaveURL("/admin");
   await page.goto("/");
   await logout(page);
+  // 공개된 가게라도 로그인하지 않으면 서버가 내주지 않는다.
+  expect((await page.request.get(`/api/v1${detail}`)).status()).toBe(401);
+  await page.goto(detail!);
+  await expect(
+    page.getByRole("heading", { name: "로그인한 뒤 가게 정보를 볼 수 있어요" }),
+  ).toBeVisible();
   await login(page);
   await page.goto("/");
   for (const filter of ["국산 배추", "국산 고춧가루", "둘 다 국산"]) {

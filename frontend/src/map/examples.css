@@ -1,0 +1,89 @@
+/* 소개와 튜토리얼에 쓰는 예시 그림 */
+.example-shop {
+  display: block;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.example-shop small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.example-shop .origin-board {
+  margin-top: 10px;
+}
+.example-pins {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.example-pins li {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  color: var(--ink);
+}
+.example-search {
+  margin: 0;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 16px;
+  list-style: none;
+}
+.example-search li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.example-search small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.example-search b {
+  flex: none;
+  padding: 8px 14px;
+  background: var(--fill);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.example-search b.is-known {
+  background: var(--pepper-pale);
+  color: var(--pepper-press);
+}
+.example-filter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+  background: var(--fill-press);
+  border-radius: 16px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  list-style: none;
+  text-align: center;
+}
+.example-filter li {
+  padding: 10px 4px;
+  border-radius: 12px;
+}
+.example-filter .is-selected {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(37 40 45 / 14%);
+  color: var(--pepper);
+  font-weight: 700;
+}

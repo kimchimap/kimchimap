@@ -24,6 +24,9 @@ interface Place {
   id: string;
   place_name: string;
   address_name: string;
+  road_address_name?: string;
+  category_group_code?: string;
+  phone?: string;
   x: string;
   y: string;
 }
@@ -141,6 +144,9 @@ export interface Region {
   name: string;
   address: string;
   center: Center;
+  /** 카카오가 음식점으로 분류한 장소만 가게로 제보할 수 있다. */
+  restaurant: boolean;
+  phone?: string;
 }
 export async function findRegions(
   keyword: string,
@@ -169,8 +175,10 @@ export async function findRegions(
             .map((place) => ({
               id: place.id,
               name: place.place_name,
-              address: place.address_name,
+              address: place.road_address_name || place.address_name,
               center: { latitude: Number(place.y), longitude: Number(place.x) },
+              restaurant: place.category_group_code === "FD6",
+              ...(place.phone ? { phone: place.phone } : {}),
             }))
             .filter(
               (place) =>
@@ -181,7 +189,7 @@ export async function findRegions(
             ),
         );
       },
-      { size: 5 },
+      { size: 10 },
     );
   });
 }

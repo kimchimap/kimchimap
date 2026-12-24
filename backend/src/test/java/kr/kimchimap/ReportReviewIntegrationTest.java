@@ -116,7 +116,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(409);
-    assertThat(get("/api/v1/restaurants/" + restaurant).body())
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant).body())
         .contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "실제 납품");
     assertThat(get("/api/v1/media/" + image + "/public").statusCode()).isEqualTo(404);
     assertThat(
@@ -275,7 +275,18 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + restaurant).body()).contains("DISPUTED");
+    var afterConflict = memberGet("/api/v1/restaurants/" + restaurant).body();
+    assertThat(afterConflict).doesNotContain("IMPORTED_SPECIFIED");
+    assertThat(
+            json.readTree(afterConflict)
+                .path("scopes")
+                .valueStream()
+                .filter(item -> item.path("id").asString().equals(scope.toString()))
+                .findFirst()
+                .orElseThrow()
+                .path("origins")
+                .isEmpty())
+        .isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM app.origin_publication WHERE scope_id=?", String.class, scope))
@@ -402,7 +413,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     UUID restaurant =
         jdbc.queryForObject(
             "SELECT restaurant_id FROM app.report WHERE id=?", UUID.class, UUID.fromString(id));
-    var detail = get("/api/v1/restaurants/" + restaurant);
+    var detail = memberGet("/api/v1/restaurants/" + restaurant);
     assertThat(detail.statusCode()).isEqualTo(200);
     assertThat(detail.body()).contains(name, "DOMESTIC", "reviewedAt");
     assertThat(
@@ -562,6 +573,138 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   @Test
+  void searchedPlaceIsRegisteredOnceAndLaterReportsJoinTheSameRestaurant() throws Exception {
+    User owner = user(false), admin = user(true);
+    String place = String.valueOf(1_000_000_000L + (long) (Math.random() * 1_000_000_000L));
+    String name = "가상 테스트 검색 가게 " + UUID.randomUUID();
+    assertThat(registered(place, "다른 이름", 36.1, 128.1)).isEmpty();
+    String firstId = create(owner, searchedPlace(owner, name, place, 36.1));
+    assertThat(
+            json.readTree(request("GET", "/api/v1/reports/" + firstId, owner, null, null).body())
+                .path("submission")
+                .path("newRestaurant")
+                .path("placeId")
+                .asString())
+        .isEqualTo(place);
+    // 승인 전에는 등록된 가게로 알리지 않는다.
+    assertThat(registered(place, name, 36.1, 128.1)).isEmpty();
+    var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
+    decision.put("locationReviewed", true);
+    assertThat(
+            request("POST", "/api/v1/admin/reports/" + firstId + "/reviews", admin, decision, null)
+                .statusCode())
+        .isEqualTo(200);
+    UUID restaurant =
+        jdbc.queryForObject(
+            "SELECT restaurant_id FROM app.report WHERE id=?",
+            UUID.class,
+            UUID.fromString(firstId));
+    // 이름과 위치가 달라도 장소 ID가 같으면 찾는다.
+    assertThat(registered(place, "다른 이름", 33.5, 126.5)).contains(restaurant.toString());
+    var detail = json.readTree(memberGet("/api/v1/restaurants/" + restaurant).body());
+    assertThat(detail.path("placeUrl").asString())
+        .isEqualTo("https://place.map.kakao.com/" + place);
+    assertThat(detail.path("contact").path("sourceName").asString()).isEqualTo("카카오 장소 검색");
+
+    // 같은 장소를 다른 이름으로 적은 제보가 승인돼도 가게는 하나다.
+    String secondId = create(owner, searchedPlace(owner, name + " 본점", place, 36.1));
+    assertThat(
+            request("POST", "/api/v1/admin/reports/" + secondId + "/reviews", admin, decision, null)
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT restaurant_id FROM app.report WHERE id=?",
+                UUID.class,
+                UUID.fromString(secondId)))
+        .isEqualTo(restaurant);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM app.restaurant WHERE name LIKE ?", Integer.class, name + "%"))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM app.restaurant_external_id WHERE external_id=?",
+                Integer.class,
+                place))
+        .isEqualTo(1);
+
+    // 공개하지 않는 가게는 등록된 가게로 알리지 않고, 그 장소의 새 제보는 확인이 필요하다고 멈춘다.
+    jdbc.update("UPDATE app.restaurant SET published=false WHERE id=?", restaurant);
+    assertThat(registered(place, name, 36.1, 128.1)).isEmpty();
+    String thirdId = create(owner, searchedPlace(owner, name + " 2호점", place, 36.1));
+    var blocked =
+        request("POST", "/api/v1/admin/reports/" + thirdId + "/reviews", admin, decision, null);
+    assertThat(blocked.statusCode()).isEqualTo(409);
+    assertThat(blocked.body()).contains("RESTAURANT_MATCH_REQUIRED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM app.report WHERE id=?", String.class, UUID.fromString(thirdId)))
+        .isEqualTo("PENDING");
+  }
+
+  @Test
+  void restaurantWithoutPlaceIdIsFoundAndProtectedBySameNameNearby() throws Exception {
+    User owner = user(false), admin = user(true);
+    String name = "가상 테스트 지정 가게 " + UUID.randomUUID();
+    double latitude = 34.0 + Math.random();
+    // 지도에서 위치를 찍어 등록한 가게에는 장소 ID가 없다.
+    var body = newLocation(owner, name);
+    body.put(
+        "newRestaurant",
+        Map.of("name", name, "address", "테스트 지번 주소", "latitude", latitude, "longitude", 128.1));
+    String firstId = create(owner, body);
+    var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
+    decision.put("locationReviewed", true);
+    assertThat(
+            request("POST", "/api/v1/admin/reports/" + firstId + "/reviews", admin, decision, null)
+                .statusCode())
+        .isEqualTo(200);
+    UUID restaurant =
+        jdbc.queryForObject(
+            "SELECT restaurant_id FROM app.report WHERE id=?",
+            UUID.class,
+            UUID.fromString(firstId));
+    // 띄어쓰기만 다른 이름이 50m쯤 떨어진 곳에서 검색되면 같은 가게로 알린다.
+    assertThat(registered("77", name.replace(" ", ""), latitude + 0.0004, 128.1))
+        .contains(restaurant.toString());
+    assertThat(registered("77", name, latitude + 0.01, 128.1)).isEmpty();
+    assertThat(registered("77", name + " 2", latitude, 128.1)).isEmpty();
+
+    // 주소 표기가 다른 같은 이름의 가까운 가게를 새로 승인하려 하면 멈춘다.
+    String place = String.valueOf(2_000_000_000L + (long) (Math.random() * 1_000_000_000L));
+    String secondId = create(owner, searchedPlace(owner, name, place, latitude + 0.0004));
+    var blocked =
+        request("POST", "/api/v1/admin/reports/" + secondId + "/reviews", admin, decision, null);
+    assertThat(blocked.statusCode()).isEqualTo(409);
+    assertThat(blocked.body()).contains("RESTAURANT_MATCH_REQUIRED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM app.restaurant WHERE name=?", Integer.class, name))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void placeLookupAndPlaceIdRejectMalformedInput() throws Exception {
+    User owner = user(false);
+    var valid = Map.of("placeId", "1", "name", "가게", "latitude", 37.5, "longitude", 127.0);
+    assertThat(lookup(Map.of("places", List.of())).statusCode()).isEqualTo(400);
+    assertThat(lookup(Map.of("places", java.util.Collections.nCopies(16, valid))).statusCode())
+        .isEqualTo(400);
+    assertThat(lookup(Map.of("places", java.util.Collections.nCopies(15, valid))).statusCode())
+        .isEqualTo(200);
+    for (var broken :
+        List.of(
+            Map.of("placeId", "abc", "name", "가게", "latitude", 37.5, "longitude", 127.0),
+            Map.of("placeId", "1", "name", " ", "latitude", 37.5, "longitude", 127.0),
+            Map.of("placeId", "1", "name", "가게", "latitude", 127.0, "longitude", 37.5)))
+      assertThat(lookup(Map.of("places", List.of(broken))).statusCode()).isEqualTo(400);
+    var body = searchedPlace(owner, "가상 테스트 잘못된 장소 " + UUID.randomUUID(), "12a", 36.1);
+    assertThat(request("POST", "/api/v1/reports", owner, body, UUID.randomUUID()).statusCode())
+        .isEqualTo(400);
+  }
+
+  @Test
   void adminOverviewAndListTotalsFollowPendingReports() throws Exception {
     User owner = user(false), admin = user(true);
     assertThat(request("GET", "/api/v1/admin/overview", owner, null, null).statusCode())
@@ -610,6 +753,60 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                 .path("count")
                 .asLong())
         .isEqualTo(before + 1);
+  }
+
+  private java.util.HashMap<String, Object> searchedPlace(
+      User owner, String name, String place, double latitude) throws Exception {
+    var body = newLocation(owner, name);
+    body.put(
+        "newRestaurant",
+        Map.of(
+            "name",
+            name,
+            "address",
+            "테스트 검색 주소",
+            "phone",
+            "02-123-4567",
+            "latitude",
+            latitude,
+            "longitude",
+            128.1,
+            "placeId",
+            place));
+    return body;
+  }
+
+  private HttpResponse<String> lookup(Object body) throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(URI.create(base() + "/api/v1/restaurants/places"))
+            .header("Content-Type", "application/json")
+            .header("Authorization", memberAuthorization())
+            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private List<String> registered(String place, String name, double latitude, double longitude)
+      throws Exception {
+    var response =
+        lookup(
+            Map.of(
+                "places",
+                List.of(
+                    Map.of(
+                        "placeId",
+                        place,
+                        "name",
+                        name,
+                        "latitude",
+                        latitude,
+                        "longitude",
+                        longitude))));
+    assertThat(response.statusCode()).isEqualTo(200);
+    var found = new java.util.ArrayList<String>();
+    for (var item : json.readTree(response.body()).path("items"))
+      found.add(item.path("restaurantId").asString());
+    return found;
   }
 
   private java.util.HashMap<String, Object> newLocation(User owner, String name) throws Exception {

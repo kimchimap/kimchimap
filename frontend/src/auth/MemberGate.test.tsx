@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemberGate } from "./MemberGate";
+import { takeReturnPath } from "./returnPath";
 import { retrySession, sessionSnapshot } from "./session";
 vi.mock("./session", () => ({
   sessionSnapshot: vi.fn(),
@@ -32,6 +33,21 @@ it("로그인하지 않았으면 내용을 숨기고 로그인 단추를 준다"
     "/login",
   );
   expect(screen.queryByText("회원만 보는 내용")).not.toBeInTheDocument();
+});
+it("로그인을 누르면 보던 화면을 기억해 로그인 뒤 돌아올 수 있게 한다", async () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "anonymous",
+    member: null,
+  });
+  render(
+    <MemoryRouter initialEntries={["/reports/new?placeId=12345&name=test"]}>
+      <MemberGate>
+        <p>회원만 보는 내용</p>
+      </MemberGate>
+    </MemoryRouter>,
+  );
+  await userEvent.click(screen.getByRole("link", { name: "로그인" }));
+  expect(takeReturnPath()).toBe("/reports/new?placeId=12345&name=test");
 });
 it("관리자 화면에서는 관리자 로그인으로 보내고 돌아올 주소를 함께 넘긴다", async () => {
   vi.mocked(sessionSnapshot).mockReturnValue({
