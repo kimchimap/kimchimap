@@ -42,3 +42,5 @@ PR #14~#23을 dev에 병합했다. 최근 병합 기준은 9905250acfda53edf386f
 2026-12-24 후속 작업에서 검색한 가게를 바로 제보하게 했다. [작업 결과](../completed/place-search-report.md)와 [검색한 가게 제보 결정](../../decisions/0025-place-search-report.md)에 등록 여부 조회·중복 판단·남은 확인을 기록했다.
 
 2026-12-24 후속 작업에서 가게 상세가 국내산으로 확인된 재료만 보여 주게 했다. [작업 결과](../completed/domestic-only-detail.md)와 [결정](../../decisions/0026-domestic-only-detail.md)에 조건과 바꾼 검사를 기록했다.
+
+2026-12-24 후속 작업에서 로그인하지 않은 첫 화면을 소개로, 로그인한 첫 화면을 지도로 나누고 튜토리얼을 더했다. 지도와 가게 정보는 화면과 서버 모두 로그인한 뒤에만 준다. [작업 결과](../completed/login-home-tutorial.md)와 [결정](../../decisions/0027-login-required-home.md)에 범위와 바꾼 검사를 기록했다.

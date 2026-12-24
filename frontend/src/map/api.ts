@@ -1,4 +1,4 @@
-import { ApiError } from "../api/client";
+import { authenticatedFetch } from "../auth/session";
 import type { components } from "../api/generated";
 import type { Region } from "./sdk";
 import type { SearchRequest, SearchResult } from "./types";
@@ -7,7 +7,7 @@ import type { SearchRequest, SearchResult } from "./types";
 export async function findRegisteredPlaces(
   places: Region[],
 ): Promise<Record<string, string>> {
-  const response = await fetch("/api/v1/restaurants/places", {
+  const response = await authenticatedFetch("/api/v1/restaurants/places", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -19,7 +19,6 @@ export async function findRegisteredPlaces(
       })),
     }),
   });
-  if (!response.ok) throw new ApiError(response.status);
   const found: components["schemas"]["RegisteredPlaces"] =
     await response.json();
   return Object.fromEntries(
@@ -34,12 +33,11 @@ export async function searchRestaurants(
   request: SearchRequest,
   signal: AbortSignal,
 ): Promise<SearchResult> {
-  const response = await fetch("/api/v1/restaurants/search", {
+  const response = await authenticatedFetch("/api/v1/restaurants/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
     signal,
   });
-  if (!response.ok) throw new ApiError(response.status);
-  return response.json();
+  return response.json() as Promise<SearchResult>;
 }

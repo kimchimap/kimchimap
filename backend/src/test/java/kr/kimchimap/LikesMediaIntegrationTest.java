@@ -48,13 +48,14 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(request("PUT", "/api/v1/likes/" + restaurant, first).statusCode()).isEqualTo(204);
     assertThat(request("PUT", "/api/v1/likes/" + restaurant, first).statusCode()).isEqualTo(204);
     assertThat(request("PUT", "/api/v1/likes/" + second, first).statusCode()).isEqualTo(204);
-    assertThat(get("/api/v1/restaurants/" + restaurant + "/likes").statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant + "/likes").statusCode())
+        .isEqualTo(200);
     assertThat(
-            json.readTree(get("/api/v1/restaurants/" + restaurant + "/likes").body())
+            json.readTree(memberGet("/api/v1/restaurants/" + restaurant + "/likes").body())
                 .path("count")
                 .asLong())
         .isEqualTo(1);
-    assertThat(get("/api/v1/restaurants/" + hidden + "/likes").statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + hidden + "/likes").statusCode()).isEqualTo(404);
     assertThat(request("PUT", "/api/v1/likes/" + hidden, first).statusCode()).isEqualTo(404);
     assertThat(request("GET", "/api/v1/likes", other).body()).doesNotContain(restaurant.toString());
     var page = request("GET", "/api/v1/likes?limit=1", first);
@@ -70,7 +71,7 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(request("GET", "/api/v1/likes?limit=51", first).statusCode()).isEqualTo(400);
     assertThat(request("PUT", "/api/v1/likes/" + restaurant, other).statusCode()).isEqualTo(204);
     assertThat(
-            json.readTree(get("/api/v1/restaurants/" + restaurant + "/likes").body())
+            json.readTree(memberGet("/api/v1/restaurants/" + restaurant + "/likes").body())
                 .path("count")
                 .asLong())
         .isEqualTo(2);
@@ -81,7 +82,7 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(request("DELETE", "/api/v1/likes/" + restaurant, first).statusCode()).isEqualTo(204);
     assertThat(request("GET", "/api/v1/likes", first).body()).doesNotContain(restaurant.toString());
     assertThat(
-            json.readTree(get("/api/v1/restaurants/" + restaurant + "/likes").body())
+            json.readTree(memberGet("/api/v1/restaurants/" + restaurant + "/likes").body())
                 .path("count")
                 .asLong())
         .isZero();

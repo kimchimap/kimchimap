@@ -92,7 +92,8 @@ class DataReviewIntegrationTest extends ApplicationIntegrationSupport {
             Map.of("designation", body, "reason", "테스트 최초 확인"));
     assertThat(created.statusCode()).isEqualTo(201);
     String id = json.readTree(created.body()).path("id").asString();
-    assertThat(get("/api/v1/restaurants/" + restaurant).body()).contains("테스트 지정 제도", "반찬 김치에만 적용");
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant).body())
+        .contains("테스트 지정 제도", "반찬 김치에만 적용");
     var changed = new HashMap<>(body);
     changed.put("cancelledOn", "2026-09-01");
     var updated =
@@ -124,7 +125,7 @@ class DataReviewIntegrationTest extends ApplicationIntegrationSupport {
                     UUID.fromString(id)))
         .isInstanceOf(org.springframework.dao.DataAccessException.class);
     jdbc.update("UPDATE app.data_source SET designation_allowed=false WHERE id=?", permitted);
-    assertThat(get("/api/v1/restaurants/" + restaurant).body()).doesNotContain("테스트 지정 제도");
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant).body()).doesNotContain("테스트 지정 제도");
   }
 
   @Test

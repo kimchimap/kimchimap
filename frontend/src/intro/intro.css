@@ -1,0 +1,255 @@
+/* 소개 홈 */
+.intro {
+  max-width: 1240px;
+  padding: 24px 20px 64px;
+}
+.intro h1,
+.intro h2,
+.intro p {
+  margin: 0;
+}
+.intro p {
+  color: var(--ink-soft);
+}
+.intro-hero {
+  display: grid;
+  gap: 28px;
+  margin-block: 0;
+}
+.intro-hero > div:first-child {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.intro-hero .mascot {
+  width: 78px;
+  height: 88px;
+}
+.intro-hero .mascot img {
+  height: 88px;
+}
+.intro h1 {
+  font-size: 26px;
+}
+.intro .login-button {
+  margin: 4px 0 0;
+}
+.intro .intro-note {
+  font-size: 13px;
+}
+.intro-map {
+  position: relative;
+  min-height: 380px;
+  overflow: hidden;
+  border-radius: 24px;
+  /* 길과 공원만 그린 예시 지도다. 실제 장소가 아니다. */
+  background:
+    linear-gradient(var(--surface), var(--surface)) 0 30% / 100% 14px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 0 64% / 100% 10px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 24% 0 / 12px 100% no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 66% 0 / 16px 100% no-repeat,
+    linear-gradient(var(--leaf-pale), var(--leaf-pale)) 90% 10% / 96px 64px
+      no-repeat,
+    var(--fill);
+}
+.intro-map > img {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  width: 40px;
+  height: 48px;
+}
+.intro-map > img:nth-of-type(2) {
+  top: 24%;
+  left: 76%;
+}
+.intro-map > img:nth-of-type(3) {
+  top: 26%;
+  left: 20%;
+}
+.example-tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 12px;
+  background: var(--surface);
+  border-radius: 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.intro-map .example-shop {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  max-width: 364px;
+}
+.intro-pins {
+  display: grid;
+  gap: 20px;
+  margin-block: 40px 0;
+  padding: 28px 24px;
+  background: var(--fill);
+  border-radius: 20px;
+}
+.intro-pins > div,
+.intro-feature > div:first-child {
+  display: grid;
+  gap: 10px;
+}
+.intro-feature {
+  display: grid;
+  gap: 18px;
+  margin-block: 48px 0;
+}
+.intro-example {
+  padding: 20px 16px;
+  background: var(--fill);
+  border-radius: 20px;
+}
+.intro-example .origin-board.large {
+  margin-top: 0;
+}
+.intro-example dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 16px 0 12px;
+  font-size: 14px;
+}
+.intro-example dt {
+  color: var(--ink-soft);
+}
+.intro-example dd {
+  margin: 0;
+  font-weight: 600;
+}
+.intro-example > small {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.intro-closing {
+  display: grid;
+  gap: 14px;
+  margin-block: 56px 0;
+}
+.intro-closing a:not(.login-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .intro {
+    padding: 72px 20px 96px;
+  }
+  .intro-hero {
+    grid-template-columns: minmax(0, 512px) minmax(0, 1fr);
+    align-items: center;
+    gap: 72px;
+  }
+  .intro-hero > div:first-child {
+    gap: 20px;
+  }
+  .intro-hero .mascot {
+    width: 92px;
+    height: 104px;
+  }
+  .intro-hero .mascot img {
+    height: 104px;
+  }
+  .intro h1 {
+    font-size: 44px;
+    line-height: 1.3;
+  }
+  .intro h2 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .intro-hero p:not(.intro-note) {
+    font-size: 18px;
+  }
+  .intro .login-button {
+    max-width: 320px;
+  }
+  .intro .intro-note {
+    font-size: 14px;
+  }
+  .intro-map {
+    min-height: 472px;
+  }
+  .intro-map > img {
+    top: 20%;
+  }
+  .intro-map > img:nth-of-type(2) {
+    top: 40%;
+    left: 74%;
+  }
+  .intro-map > img:nth-of-type(3) {
+    top: 45%;
+    left: 32%;
+  }
+  .example-tag {
+    top: 16px;
+    left: 16px;
+  }
+  .intro-map .example-shop {
+    right: auto;
+    bottom: 20px;
+    left: 20px;
+    width: 364px;
+  }
+  .intro-pins {
+    grid-template-columns: minmax(0, 520px) auto;
+    align-items: center;
+    justify-content: space-between;
+    margin-block: 96px 0;
+    padding: 48px 56px;
+    border-radius: 24px;
+  }
+  .intro-pins p,
+  .intro-feature p {
+    font-size: 17px;
+  }
+  .intro .example-pins {
+    gap: 48px;
+    font-size: 16px;
+  }
+  .intro-feature {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+    align-items: center;
+    gap: 80px;
+    margin-block: 96px 0;
+  }
+  .intro-feature.is-flipped {
+    grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  }
+  .intro-feature.is-flipped > .intro-example {
+    order: -1;
+  }
+  .intro-example {
+    padding: 32px;
+    border-radius: 24px;
+  }
+  .intro .example-search {
+    padding: 8px;
+    border-radius: 20px;
+  }
+  .intro-closing {
+    justify-items: center;
+    gap: 20px;
+    margin-block: 112px 0;
+    text-align: center;
+  }
+  .intro-closing .login-button {
+    width: 320px;
+  }
+  .intro-closing a:not(.login-button) {
+    justify-self: center;
+  }
+}

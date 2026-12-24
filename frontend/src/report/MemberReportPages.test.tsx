@@ -654,13 +654,11 @@ describe("내 제보 상세", () => {
   });
   it("제보를 고치면 양식을 닫고 알림 띠로 알린다", async () => {
     showDetail(report("NEEDS_MORE_INFO", { restaurantId: undefined as never }));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() =>
-        Promise.resolve(
-          new Response(
-            JSON.stringify({ id: "test-restaurant", name: "가상 테스트 가게" }),
-          ),
+    // 가게 정보는 로그인한 요청으로 읽는다.
+    vi.mocked(authenticatedFetch).mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ id: "test-restaurant", name: "가상 테스트 가게" }),
         ),
       ),
     );

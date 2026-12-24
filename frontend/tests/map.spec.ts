@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { noSidewaysScroll, signIn } from "./member";
 
 test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 사용한다", async ({
   page,
 }, testInfo) => {
+  await signIn(page);
   await page.route("**/api/v1/catalogs/ingredients", (route) =>
     route.fulfill({
       json: [
@@ -100,6 +102,9 @@ test("지도 키 없이도 품목별 필터·목록·상세와 초점 복원을 
   await page.route("**/api/v1/restaurants/test-shop/likes", (route) =>
     route.fulfill({ json: { count: 12 } }),
   );
+  await page.route("**/api/v1/likes/test-shop", (route) =>
+    route.fulfill({ json: { saved: false } }),
+  );
   await page.goto("/");
   await expect(page.getByText("지도를 아직 연결하지 않았어요")).toBeVisible();
   await page.getByRole("button", { name: "국산 배추", exact: true }).click();
@@ -184,6 +189,7 @@ test("넓은 영역·검색 실패·지역 이동과 위치 권한 거부를 안
       },
     }),
   );
+  await signIn(page);
   let fail = false;
   await page.route("**/api/v1/restaurants/search", (route) =>
     route.fulfill(
@@ -203,4 +209,56 @@ test("넓은 영역·검색 실패·지역 이동과 위치 권한 거부를 안
   fail = true;
   await page.getByLabel("기본 지역 선택").selectOption("부산");
   await expect(page.getByText(/가게를 불러오지 못했어요/)).toBeVisible();
+});
+
+test("처음 로그인해 지도를 열면 튜토리얼이 뜨고 목록 아래에서 다시 볼 수 있다", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, "USER", "new");
+  await page.route("**/api/v1/restaurants/search", (route) =>
+    route.fulfill({ json: { items: [], truncated: false } }),
+  );
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "핀으로 국산 재료를 구분해요" }),
+  ).toBeVisible();
+  await expect(dialog.getByText("1 / 4")).toBeVisible();
+  const narrow = (page.viewportSize()?.width ?? 0) <= 640;
+  // 좁은 화면에서는 아래에 붙고, 넓은 화면에서는 가운데에 뜬다. 나타나는 움직임이 끝난 뒤에 잰다.
+  if (narrow)
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return Math.round(box!.y + box!.height);
+      })
+      .toBe(page.viewportSize()!.height);
+  else expect((await dialog.boundingBox())!.width).toBe(480);
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("tutorial.png") });
+  for (const title of [
+    "조건을 골라 찾아요",
+    "가게를 누르면 근거가 보여요",
+    "없는 가게는 제보해 주세요",
+  ]) {
+    await dialog.getByRole("button", { name: "다음" }).click();
+    const heading = dialog.getByRole("heading", { name: title });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
+  }
+  const start = dialog.getByRole("button", { name: "시작하기" });
+  expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await start.click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "우리 동네 김치",
+  );
+  await expect(page.getByText("서버에 연결됐어요.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "이용 방법 다시 보기" }).click();
+  await expect(dialog.getByText("1 / 4")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });

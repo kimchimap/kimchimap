@@ -8,14 +8,27 @@ import { StatePanel } from "../ui/StatePanel";
 export function MemberGate({
   admin = false,
   signedOutTitle = "로그인한 뒤 이용해 주세요",
+  signedOut,
   children,
 }: {
   admin?: boolean;
   signedOutTitle?: string;
+  /** 로그인 안내 대신 보여 줄 화면. 본문 틀까지 스스로 그린다. */
+  signedOut?: ReactNode;
   children: ReactNode;
 }) {
   const { pathname, search } = useLocation();
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
+  if (signedOut) {
+    if (session.status === "authenticated") return children;
+    if (session.status === "anonymous" || session.status === "expired")
+      return signedOut;
+    return (
+      <main id="main-content">
+        <MemberGate>{null}</MemberGate>
+      </main>
+    );
+  }
   if (session.status === "loading" || session.status === "unknown")
     return <Skeleton shape="list" label="로그인을 확인하고 있어요." />;
   if (session.status === "unavailable")

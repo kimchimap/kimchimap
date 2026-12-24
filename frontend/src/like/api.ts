@@ -1,4 +1,3 @@
-import { ApiError } from "../api/client";
 import type { components } from "../api/generated";
 import { authenticatedFetch } from "../auth/session";
 
@@ -25,10 +24,9 @@ export async function setLike(id: string, saved: boolean) {
 }
 
 export async function getLikeCount(id: string, signal?: AbortSignal) {
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `/api/v1/restaurants/${encodeURIComponent(id)}/likes`,
     signal ? { signal } : {},
   );
-  if (!response.ok) throw new ApiError(response.status);
   return response.json() as Promise<components["schemas"]["LikeCount"]>;
 }

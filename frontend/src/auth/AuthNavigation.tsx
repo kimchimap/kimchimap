@@ -68,15 +68,10 @@ export function AuthNavigation() {
             {rest}
           </>
         )
+      ) : session.status === "loading" || session.status === "unknown" ? (
+        <SkeletonWord />
       ) : (
-        <>
-          {likes}
-          {session.status === "loading" || session.status === "unknown" ? (
-            <SkeletonWord />
-          ) : (
-            <Link to="/login">로그인</Link>
-          )}
-        </>
+        <Link to="/login">로그인</Link>
       )}
       {error && (
         <div role="alert">

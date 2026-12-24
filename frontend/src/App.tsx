@@ -7,6 +7,7 @@ import { AccountPage } from "./auth/AccountPage";
 import { AuthNavigation } from "./auth/AuthNavigation";
 import { AdminLoginPage } from "./auth/AdminLoginPage";
 import { AuthCompletePage, LoginPage } from "./auth/LoginPage";
+import { MemberGate } from "./auth/MemberGate";
 import { sessionSnapshot, subscribeSession } from "./auth/session";
 import { useSessionConnection } from "./auth/sessionHooks";
 import { DesignationsPage } from "./certification/DesignationsPage";
@@ -17,6 +18,7 @@ import {
   NewInformationReportPage,
 } from "./feedback/MemberInformationReportPages";
 import { IngestionPage } from "./ingestion/IngestionPage";
+import { IntroPage } from "./intro/IntroPage";
 import { LikesPage } from "./like/LikesPage";
 import { DataGuidePage } from "./map/DataGuidePage";
 import { MapPage } from "./map/MapPage";
@@ -46,7 +48,15 @@ export function App() {
     wide && isAdminPath(pathname) && session.member?.role === "ADMIN";
   const routes = (
     <Routes>
-      <Route path="/" element={<MapPage />} />
+      <Route
+        path="/"
+        element={
+          // 첫 화면은 로그인하지 않으면 소개를, 로그인하면 지도를 보여 준다.
+          <MemberGate signedOut={<IntroPage />}>
+            <MapPage />
+          </MemberGate>
+        }
+      />
       <Route path="/about/data" element={<DataGuidePage />} />
       <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
       <Route path="/account" element={<AccountPage />} />
@@ -119,7 +129,7 @@ export function App() {
           </header>
         )}
         {routes}
-        {!backoffice && pathname !== "/" && (
+        {!backoffice && !(pathname === "/" && session.member) && (
           <footer>
             원산지 정보가 식품의 위생이나 안전성을 인증하는 건 아니에요.
           </footer>

@@ -8,6 +8,8 @@ import { usages } from "../report/api";
 import { RestaurantDetail } from "../restaurant/RestaurantDetail";
 import { MapCanvas } from "./MapCanvas";
 import { RegionSearch } from "./RegionSearch";
+import { Tutorial } from "./Tutorial";
+import { rememberTutorialSeen, tutorialSeen } from "./tutorial-storage";
 import { OriginFilters } from "./OriginFilters";
 import { defaultKimchiFilters, domesticIngredients } from "./kimchi-filters";
 import { MatchedBoard } from "../origin/OriginBoard";
@@ -38,6 +40,7 @@ export function MapPage() {
   const [expanded, setExpanded] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
   const [locating, setLocating] = useState(false);
+  const [tutorial, setTutorial] = useState(() => !tutorialSeen());
   const generation = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -437,12 +440,23 @@ export function MapPage() {
                     식품의 위생이나 안전성을 인증하는 것도 아니에요.
                   </p>
                   <Link to="/about/data">정보 확인 기준</Link>
+                  <button type="button" onClick={() => setTutorial(true)}>
+                    이용 방법 다시 보기
+                  </button>
                 </div>
               </>
             )}
           </div>
         </section>
       </div>
+      {tutorial && (
+        <Tutorial
+          onClose={() => {
+            rememberTutorialSeen();
+            setTutorial(false);
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -39,8 +39,9 @@ export async function getReports(
 }
 export async function getCatalogs(signal: AbortSignal) {
   const read = async <T>(kind: string): Promise<T> => {
-    const response = await fetch(`/api/v1/catalogs/${kind}`, { signal });
-    if (!response.ok) throw new ApiError(response.status);
+    const response = await authenticatedFetch(`/api/v1/catalogs/${kind}`, {
+      signal,
+    });
     return response.json() as Promise<T>;
   };
   const [ingredients, countries] = await Promise.all([
