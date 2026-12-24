@@ -12,8 +12,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.UUID;
+import kr.kimchimap.auth.service.JwtService;
 import kr.kimchimap.auth.service.SessionService;
 import kr.kimchimap.member.dto.MemberIdentity;
+import kr.kimchimap.member.service.MemberService;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -87,6 +90,10 @@ public abstract class ApplicationIntegrationSupport {
   @LocalServerPort int port;
   @Autowired protected JdbcTemplate jdbc;
   @Autowired protected StringRedisTemplate redis;
+  @Autowired private MemberService viewerAccounts;
+  @Autowired private SessionService viewerSessions;
+  @Autowired private JwtService viewerTokens;
+  private String viewer;
   protected final HttpClient client =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
@@ -130,6 +137,29 @@ public abstract class ApplicationIntegrationSupport {
   protected HttpResponse<String> get(String path) throws Exception {
     return client.send(
         HttpRequest.newBuilder(URI.create(base() + path)).GET().build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  /** 지도와 가게 정보는 로그인한 회원에게만 주므로, 그 조회 검사는 일반 회원으로 요청한다. */
+  protected String memberAuthorization() {
+    if (viewer == null)
+      viewer =
+          "Bearer "
+              + viewerTokens.issue(
+                  viewerSessions
+                      .create(
+                          viewerAccounts.loginWithVerifiedKakaoSubject(
+                              "test-viewer-" + UUID.randomUUID()))
+                      .session());
+    return viewer;
+  }
+
+  protected HttpResponse<String> memberGet(String path) throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(URI.create(base() + path))
+            .header("Authorization", memberAuthorization())
+            .GET()
+            .build(),
         HttpResponse.BodyHandlers.ofString());
   }
 }

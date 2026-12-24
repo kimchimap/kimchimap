@@ -420,12 +420,13 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   @Test
-  void publicReadSearchWorksWithoutCsrfWhileRefreshRemainsProtected() throws Exception {
-    var good =
-        post(
-            mapper.writeValueAsString(radius(127.8, 500, List.of(), 20, null)),
-            "/api/v1/restaurants/search");
+  void memberSearchWorksWithoutCsrfWhileAnonymousSearchAndRefreshAreRefused() throws Exception {
+    String valid = mapper.writeValueAsString(radius(127.8, 500, List.of(), 20, null));
+    var good = post(valid, "/api/v1/restaurants/search");
     assertThat(good.statusCode()).isEqualTo(200);
+    var anonymous = anonymousPost(valid, "/api/v1/restaurants/search");
+    assertThat(anonymous.statusCode()).isEqualTo(403);
+    assertThat(anonymous.body()).doesNotContain("restaurants\"");
     assertThat(
             post(
                     "{\"center\":{\"latitude\":127,\"longitude\":37},\"radiusMeters\":100}",
@@ -438,7 +439,7 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
                     "/api/v1/restaurants/search")
                 .statusCode())
         .isEqualTo(400);
-    assertThat(post("{}", "/api/v1/auth/refresh").statusCode()).isEqualTo(403);
+    assertThat(anonymousPost("{}", "/api/v1/auth/refresh").statusCode()).isEqualTo(403);
     var wide =
         search.search(
             new SearchRequest(
@@ -471,7 +472,7 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   @Test
-  void publicSearchRateLimitUsesRealRedisAndReturnsRetryInformation() throws Exception {
+  void searchRateLimitUsesRealRedisAndReturnsRetryInformation() throws Exception {
     HttpResponse<String> response = null;
     String body = mapper.writeValueAsString(radius(127.9, 100, List.of(), 20, null));
     for (int request = 0; request < 61; request++) {
@@ -595,6 +596,16 @@ class SpatialSearchIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private HttpResponse<String> post(String body, String path) throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(URI.create(base() + path))
+            .header("Content-Type", "application/json")
+            .header("Authorization", memberAuthorization())
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> anonymousPost(String body, String path) throws Exception {
     return client.send(
         HttpRequest.newBuilder(URI.create(base() + path))
             .header("Content-Type", "application/json")

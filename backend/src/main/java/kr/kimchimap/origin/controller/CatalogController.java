@@ -1,5 +1,6 @@
 package kr.kimchimap.origin.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
 import kr.kimchimap.origin.dto.Catalogs.CountryItem;
 import kr.kimchimap.origin.dto.Catalogs.IngredientItem;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/catalogs")
+@SecurityRequirement(name = "serviceBearer")
 public class CatalogController {
   private final CatalogService service;
 

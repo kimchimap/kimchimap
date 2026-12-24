@@ -268,7 +268,7 @@ class KakaoLoginIntegrationTest extends ApplicationIntegrationSupport {
       var response = get("/api/v1/auth/login/kakao");
       assertThat(response.statusCode()).isEqualTo(503);
       assertThat(response.body()).contains("AUTHENTICATION_UNAVAILABLE");
-      assertThat(get("/api/v1/catalogs/ingredients").statusCode()).isEqualTo(200);
+      assertThat(get("/api/v1/system/status").statusCode()).isEqualTo(200);
     } finally {
       REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
     }

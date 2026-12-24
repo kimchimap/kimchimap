@@ -1,23 +1,18 @@
 import type { components } from "./generated";
+import { authenticatedFetch } from "../auth/session";
+import { ApiError } from "./error";
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code?: string,
-  ) {
-    super("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
-  }
-}
+export { ApiError };
 
+// 가게 정보는 로그인한 회원에게만 준다.
 export async function getRestaurant(
   id: string,
   signal?: AbortSignal,
 ): Promise<components["schemas"]["RestaurantDetail"]> {
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `/api/v1/restaurants/${encodeURIComponent(id)}`,
     signal ? { signal } : {},
   );
-  if (!response.ok) throw new ApiError(response.status);
   return response.json() as Promise<components["schemas"]["RestaurantDetail"]>;
 }
 

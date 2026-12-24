@@ -3479,6 +3479,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "catalog-controller"
         ]
@@ -3502,6 +3507,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "catalog-controller"
         ]
@@ -4188,6 +4198,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "restaurant-controller"
         ]
@@ -4218,6 +4233,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "map-search-controller"
         ]
@@ -4249,6 +4269,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
           "restaurant-controller"
         ]
@@ -4280,8 +4305,13 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
         "tags": [
-          "public-like-controller"
+          "like-count-controller"
         ]
       }
     },

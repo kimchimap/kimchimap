@@ -66,7 +66,7 @@ class IngestionIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(jobs.get(id).readCount()).isEqualTo(3);
     assertThat(jobs.get(id).changedCount()).isEqualTo(3);
     var restaurant = restaurantId(first);
-    var response = get("/api/v1/restaurants/" + restaurant);
+    var response = memberGet("/api/v1/restaurants/" + restaurant);
     assertThat(response.statusCode()).isEqualTo(404);
     assertThat(response.body()).doesNotContain("0200000000", "02-0000-0000");
     assertThat(response.body()).doesNotContain("DOMESTIC");
@@ -130,7 +130,7 @@ class IngestionIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(jobs.get(id).status()).isEqualTo("SUCCEEDED");
     assertThat(jobs.get(id).quarantinedCount()).isEqualTo(1);
     assertThat(jobs.get(id).changedCount()).isEqualTo(1);
-    var response = get("/api/v1/restaurants/" + restaurantId(usable));
+    var response = memberGet("/api/v1/restaurants/" + restaurantId(usable));
     assertThat(response.statusCode()).isEqualTo(404);
     assertThat(
             jdbc.queryForObject(

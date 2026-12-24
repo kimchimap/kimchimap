@@ -46,14 +46,16 @@ public class AuthController {
 
   @PostMapping("/api/v1/auth/refresh")
   public AccessTokenResponse refresh(HttpServletRequest request, HttpServletResponse response) {
-    if (!sessions.allowRefresh(request.getRemoteAddr())) {
+    String token = cookies.read(request);
+    // 쿠키 없는 방문자는 확인할 세션이 없어 횟수에 넣지 않는다. 로그인 전 첫 화면이 요청 제한에 막히지 않게 한다.
+    if (token != null && !sessions.allowRefresh(request.getRemoteAddr())) {
       response.setHeader("Retry-After", "60");
       throw new ApiException(
           HttpStatus.TOO_MANY_REQUESTS,
           "REFRESH_RATE_LIMITED",
           "로그인 갱신 요청이 많습니다. 잠시 후 다시 시도해 주세요.");
     }
-    var issued = sessions.rotate(cookies.read(request));
+    var issued = sessions.rotate(token);
     String access = jwt.issue(issued.session());
     cookies.set(response, issued);
     return new AccessTokenResponse(access, "Bearer");

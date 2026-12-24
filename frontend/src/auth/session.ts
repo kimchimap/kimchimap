@@ -1,5 +1,5 @@
 import type { components } from "../api/generated";
-import { ApiError } from "../api/client";
+import { ApiError } from "../api/error";
 
 type Member = components["schemas"]["MemberResponse"];
 type SessionState =

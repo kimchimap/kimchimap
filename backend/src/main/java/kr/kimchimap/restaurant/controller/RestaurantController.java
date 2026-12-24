@@ -1,5 +1,6 @@
 package kr.kimchimap.restaurant.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import kr.kimchimap.restaurant.dto.RegisteredPlaces;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/restaurants")
+@SecurityRequirement(name = "serviceBearer")
 public class RestaurantController {
   private final RestaurantQueryService service;
 

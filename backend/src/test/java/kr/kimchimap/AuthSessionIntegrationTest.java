@@ -204,7 +204,7 @@ class AuthSessionIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(me(access).statusCode()).isEqualTo(401);
     assertThatThrownBy(() -> sessions.rotate(issued.refreshToken()))
         .isInstanceOf(ApiException.class);
-    assertThat(get("/api/v1/catalogs/ingredients").statusCode()).isEqualTo(200);
+    assertThat(get("/api/v1/system/status").statusCode()).isEqualTo(200);
   }
 
   private HttpResponse<String> me(String token) throws Exception {
@@ -224,7 +224,20 @@ class AuthSessionIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   @Test
-  void redisOutageFailsClosedWhilePublicCatalogRemainsAvailable() throws Exception {
+  void refreshWithoutCookieIsRefusedWithoutSpendingTheRateLimit() throws Exception {
+    var csrf = get("/api/v1/auth/csrf");
+    String token = mapper.readTree(csrf.body()).path("token").asString();
+    String cookie = csrf.headers().firstValue("set-cookie").orElseThrow().split(";", 2)[0];
+    // 로그인하지 않은 방문자는 화면을 열 때마다 갱신을 한 번 시도한다. 제한 횟수(20)를 넘겨도 401이어야 소개 화면이 뜬다.
+    for (int i = 0; i < 25; i++)
+      assertThat(
+              request("POST", "/api/v1/auth/refresh", null, cookie, token, "http://localhost:5173")
+                  .statusCode())
+          .isEqualTo(401);
+  }
+
+  @Test
+  void redisOutageFailsClosedWhileStatusRemainsAvailable() throws Exception {
     var issued =
         sessions.create(members.loginWithVerifiedKakaoSubject("test-" + UUID.randomUUID()));
     String access = jwt.issue(issued.session());
@@ -236,7 +249,7 @@ class AuthSessionIntegrationTest extends ApplicationIntegrationSupport {
       assertThat(denied.body())
           .contains("AUTHENTICATION_UNAVAILABLE")
           .doesNotContain("RedisCommand", access);
-      assertThat(get("/api/v1/catalogs/ingredients").statusCode()).isEqualTo(200);
+      assertThat(get("/api/v1/system/status").statusCode()).isEqualTo(200);
     } finally {
       docker.unpauseContainerCmd(REDIS.getContainerId()).exec();
     }

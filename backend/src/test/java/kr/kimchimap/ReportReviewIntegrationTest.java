@@ -116,7 +116,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(409);
-    assertThat(get("/api/v1/restaurants/" + restaurant).body())
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant).body())
         .contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "실제 납품");
     assertThat(get("/api/v1/media/" + image + "/public").statusCode()).isEqualTo(404);
     assertThat(
@@ -275,7 +275,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(200);
-    var afterConflict = get("/api/v1/restaurants/" + restaurant).body();
+    var afterConflict = memberGet("/api/v1/restaurants/" + restaurant).body();
     assertThat(afterConflict).doesNotContain("IMPORTED_SPECIFIED");
     assertThat(
             json.readTree(afterConflict)
@@ -413,7 +413,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     UUID restaurant =
         jdbc.queryForObject(
             "SELECT restaurant_id FROM app.report WHERE id=?", UUID.class, UUID.fromString(id));
-    var detail = get("/api/v1/restaurants/" + restaurant);
+    var detail = memberGet("/api/v1/restaurants/" + restaurant);
     assertThat(detail.statusCode()).isEqualTo(200);
     assertThat(detail.body()).contains(name, "DOMESTIC", "reviewedAt");
     assertThat(
@@ -601,7 +601,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
             UUID.fromString(firstId));
     // 이름과 위치가 달라도 장소 ID가 같으면 찾는다.
     assertThat(registered(place, "다른 이름", 33.5, 126.5)).contains(restaurant.toString());
-    var detail = json.readTree(get("/api/v1/restaurants/" + restaurant).body());
+    var detail = json.readTree(memberGet("/api/v1/restaurants/" + restaurant).body());
     assertThat(detail.path("placeUrl").asString())
         .isEqualTo("https://place.map.kakao.com/" + place);
     assertThat(detail.path("contact").path("sourceName").asString()).isEqualTo("카카오 장소 검색");
@@ -780,6 +780,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     return client.send(
         HttpRequest.newBuilder(URI.create(base() + "/api/v1/restaurants/places"))
             .header("Content-Type", "application/json")
+            .header("Authorization", memberAuthorization())
             .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
             .build(),
         HttpResponse.BodyHandlers.ofString());

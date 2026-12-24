@@ -4,8 +4,8 @@
 
 | 기능 | 리소스·경계 |
 | --- | --- |
-| 공개 검색·상세 | POST /restaurants/search, POST /restaurants/places, GET /restaurants/{id}, GET /restaurants/{id}/likes |
-| 카탈로그 | GET /catalogs/ingredients, /catalogs/countries |
+| 검색·상세(로그인 필요) | POST /restaurants/search, POST /restaurants/places, GET /restaurants/{id}, GET /restaurants/{id}/likes |
+| 카탈로그(로그인 필요) | GET /catalogs/ingredients, /catalogs/countries |
 | 인증 | GET /auth/login/kakao, /auth/callback/kakao, /auth/csrf; POST /auth/refresh, /auth/logout, /auth/logout-all |
 | 관리자 로그인 | POST /auth/admin/password, /auth/admin/code |
 | 회원 | GET/DELETE /members/me |
@@ -19,7 +19,9 @@
 | 원산지·지정·매칭 | /admin/origins, /admin/origin-corrections, /admin/designations, /admin/matches |
 | 수집 | /admin/ingestion/sources, /jobs 및 상세·events·quarantines, POST /sources/{id}/runs |
 
-## 공개 조회
+## 검색과 상세 조회
+
+검색, 장소 등록 여부, 가게 상세, 좋아요 수, 카탈로그는 로그인한 회원의 Bearer 토큰이 있어야 한다. 토큰 없는 GET은 401 `AUTHENTICATION_REQUIRED`, 토큰 없는 POST는 403 `ACCESS_DENIED`다. 로그인 없이 열린 것은 로그인 절차, `GET /system/status`, `GET /media/{id}/public`뿐이다([결정](decisions/0027-login-required-home.md)).
 
 지도 영역 또는 반경과 원산지 groups를 함께 받는다. 현재 화면은 동일 김치 scope의 배추/고춧가루 DOMESTIC 조건을 구성한다. 서로 다른 재료는 AND, 같은 조건 안 복수 국가는 OR다. 혼합·미확인·분쟁·만료는 순수 국내산 조건에 해당하지 않는다. SQL 파라미터를 바인딩하고 공간 계산은 DB에서 수행한다.
 

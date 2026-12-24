@@ -63,7 +63,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(request("GET", "/api/v1/admin/information-reports", owner, null, null).statusCode())
         .isEqualTo(403);
     assertThat(get("/api/v1/information-reports").statusCode()).isEqualTo(401);
-    assertThat(get("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
     assertThat(created.body()).doesNotContain("ownerId", "requestHash", "requestKey");
     assertThat(
             request("GET", "/api/v1/information-reports?cursor=" + id, other, null, null)
@@ -180,7 +180,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
         .isEqualTo(400);
     assertThat(request("GET", "/api/v1/information-reports/" + id, owner, null, null).body())
         .contains("PENDING");
-    assertThat(get("/api/v1/restaurants/" + other.id()).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + other.id()).statusCode()).isEqualTo(200);
     var stale = new java.util.HashMap<>(correction(shop));
     stale.put("expectedVersion", 99);
     resolution.put("correction", stale);
@@ -209,7 +209,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(404);
     assertThat(request("GET", "/api/v1/information-reports/" + id, owner, null, null).body())
         .contains("RESOLVED");
   }
@@ -272,7 +272,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
     unchecked.put("locationReviewed", false);
     assertThat(request("POST", path, admin, unchecked, null).statusCode()).isEqualTo(400);
     assertThat(request("POST", path, admin, input, null).statusCode()).isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + shop.id()).body())
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).body())
         .contains("02-0000-0001", "관리자 확인 정정");
     assertThat(request("POST", path, admin, input, null).statusCode()).isEqualTo(409);
     assertThat(
@@ -310,10 +310,10 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(request("POST", path, admin, input, null).statusCode()).isEqualTo(409);
     assertThat(request("GET", "/api/v1/information-reports/" + id, owner, null, null).body())
         .contains("PENDING");
-    assertThat(get("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
     input.put("restaurantCorrection", businessCorrection(0, "CLOSED", ""));
     assertThat(request("POST", path, admin, input, null).statusCode()).isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(404);
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(404);
     assertThat(request("GET", "/api/v1/information-reports/" + id, owner, null, null).body())
         .contains("RESOLVED");
     assertThat(
@@ -325,7 +325,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + shop.id()).statusCode()).isEqualTo(200);
   }
 
   @Test

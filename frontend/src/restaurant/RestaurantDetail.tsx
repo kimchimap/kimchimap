@@ -3,6 +3,7 @@ import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { ApiError, getRestaurant } from "../api/client";
+import { MemberGate } from "../auth/MemberGate";
 import type { components } from "../api/generated";
 import { LikeToggle } from "../like/LikeToggle";
 import { RestaurantContact } from "./RestaurantContact";
@@ -225,8 +226,10 @@ export function RestaurantDetailPage() {
   const { id = "" } = useParams();
   return (
     <main id="main-content">
-      <Link to="/">지도와 목록으로</Link>
-      <RestaurantDetail id={id} />
+      <MemberGate signedOutTitle="로그인한 뒤 가게 정보를 볼 수 있어요">
+        <Link to="/">지도와 목록으로</Link>
+        <RestaurantDetail id={id} />
+      </MemberGate>
     </main>
   );
 }

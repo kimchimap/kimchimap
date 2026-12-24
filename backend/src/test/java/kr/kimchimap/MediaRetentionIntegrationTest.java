@@ -158,7 +158,7 @@ class MediaRetentionIntegrationTest extends ApplicationIntegrationSupport {
     assertThat(get("/api/v1/media/" + published + "/public").statusCode()).isEqualTo(200);
     assertThat(request("GET", "/api/v1/media/" + privateEvidence, owner, null, null).statusCode())
         .isEqualTo(200);
-    assertThat(get("/api/v1/restaurants/" + restaurant).statusCode()).isEqualTo(200);
+    assertThat(memberGet("/api/v1/restaurants/" + restaurant).statusCode()).isEqualTo(200);
   }
 
   @Test

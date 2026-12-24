@@ -142,7 +142,7 @@ it("넓은 화면의 관리자 머리글에서는 관리가 관리 홈으로 가
     screen.queryByRole("link", { name: "제보 검수" }),
   ).not.toBeInTheDocument();
 });
-it("로그인하지 않았으면 좁은 화면에서도 메뉴 단추 없이 좋아요와 로그인을 보여 준다", () => {
+it("로그인하지 않았으면 좁은 화면에서도 메뉴 단추 없이 로그인만 보여 준다", () => {
   narrow(true);
   vi.mocked(sessionSnapshot).mockReturnValue({
     status: "anonymous",
@@ -152,7 +152,9 @@ it("로그인하지 않았으면 좁은 화면에서도 메뉴 단추 없이 좋
   expect(
     screen.queryByRole("button", { name: "메뉴" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "좋아요" })).toBeVisible();
+  expect(
+    screen.queryByRole("link", { name: "좋아요" }),
+  ).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "로그인" })).toBeVisible();
 });
 it("메뉴에서 로그아웃한다", async () => {
