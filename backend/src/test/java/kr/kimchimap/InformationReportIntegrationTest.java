@@ -479,7 +479,7 @@ class InformationReportIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private Actor actor(boolean admin) {
-    var member = members.loginWithVerifiedKakaoSubject("test-feedback-" + UUID.randomUUID());
+    var member = join(members, "test-feedback-" + UUID.randomUUID());
     if (admin) members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 신고 검수자", "test-fixture");
     return new Actor(
         member.id(), jwt.issue(signIn(sessions, members.requireActive(member.id())).session()));

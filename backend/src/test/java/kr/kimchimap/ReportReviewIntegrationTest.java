@@ -116,8 +116,23 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(409);
+    var detail = memberGet("/api/v1/restaurants/" + restaurant).body();
+    assertThat(detail).contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "이용자 제보");
+    // 제보로 올라온 정보에는 제보자 닉네임이 붙고, 다른 출처의 정보에는 붙지 않는다.
+    String reporter =
+        jdbc.queryForObject("SELECT nickname FROM app.member WHERE id=?", String.class, owner.id());
+    var reporters =
+        json.readTree(detail).findValues("reporterNickname").stream()
+            .map(node -> node.isNull() ? null : node.asString())
+            .toList();
+    assertThat(reporters)
+        .containsOnlyOnce(reporter)
+        .filteredOn(java.util.Objects::nonNull)
+        .hasSize(1);
+    members.changeSecurity(owner.id(), "USER", "WITHDRAWN", "테스트 탈퇴", "test-operator");
     assertThat(memberGet("/api/v1/restaurants/" + restaurant).body())
-        .contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "실제 납품");
+        .contains("SIGNBOARD_OBSERVATION")
+        .doesNotContain(reporter);
     assertThat(get("/api/v1/media/" + image + "/public").statusCode()).isEqualTo(404);
     assertThat(
             jdbc.queryForObject(
@@ -908,7 +923,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private User user(boolean admin) {
-    var member = members.loginWithVerifiedKakaoSubject("test-report-" + UUID.randomUUID());
+    var member = join(members, "test-report-" + UUID.randomUUID());
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(

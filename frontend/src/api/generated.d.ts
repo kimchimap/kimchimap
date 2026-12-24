@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadAvatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/{id}": {
         parameters: {
             query?: never;
@@ -636,6 +652,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["avatar"];
         put?: never;
         post?: never;
         delete?: never;
@@ -671,6 +703,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["withdraw_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rankings/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -873,6 +937,7 @@ export interface components {
             originalExpression?: string;
             publicReference?: string;
             publicSummary?: string;
+            reporterNickname?: string;
             /** Format: date-time */
             reviewedAt?: string;
             sourceName?: string;
@@ -983,6 +1048,16 @@ export interface components {
             /** Format: int64 */
             expectedVersion: number;
             reason: string;
+        };
+        Entry: {
+            /** Format: uuid */
+            avatarMediaId?: string;
+            me?: boolean;
+            nickname?: string;
+            /** Format: int64 */
+            rank?: number;
+            /** Format: int64 */
+            reports?: number;
         };
         InformationReportItem: {
             category?: string;
@@ -1247,8 +1322,18 @@ export interface components {
         };
         MemberResponse: {
             /** Format: uuid */
+            avatarMediaId?: string;
+            /** Format: uuid */
             id?: string;
+            nickname?: string;
+            registered?: boolean;
             role?: string;
+        };
+        Mine: {
+            /** Format: int64 */
+            rank?: number;
+            /** Format: int64 */
+            reports?: number;
         };
         Origin: {
             claims?: components["schemas"]["Claim"][];
@@ -1345,6 +1430,16 @@ export interface components {
         PlaceLookup: {
             places: components["schemas"]["PlaceCandidate"][];
         };
+        ProfileUpdate: {
+            /** Format: uuid */
+            avatarMediaId?: string;
+            nickname: string;
+        };
+        ProfileView: {
+            /** Format: uuid */
+            avatarMediaId?: string;
+            nickname?: string;
+        };
         ProposedRestaurant: {
             address: string;
             /** Format: double */
@@ -1394,6 +1489,14 @@ export interface components {
             nextCursor?: string;
             /** Format: int64 */
             totalCount?: number;
+        };
+        ReportRanking: {
+            entries?: components["schemas"]["Entry"][];
+            mine?: components["schemas"]["Mine"];
+            /** @enum {string} */
+            period?: "ALL" | "MONTHLY" | "WEEKLY" | "DAILY";
+            /** Format: date-time */
+            since?: string;
         };
         ReportReviewHistory: {
             /** Format: date-time */
@@ -2584,11 +2687,60 @@ export interface operations {
             };
         };
     };
+    uploadAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MediaItem"];
+                };
+            };
+        };
+    };
     download: {
         parameters: {
             query?: {
                 original?: boolean;
             };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    avatar: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -2665,6 +2817,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProfileView"];
+                };
+            };
+        };
+    };
+    reports: {
+        parameters: {
+            query?: {
+                period?: "ALL" | "MONTHLY" | "WEEKLY" | "DAILY";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportRanking"];
+                };
             };
         };
     };

@@ -3,12 +3,23 @@ import type { Report } from "../src/report/api";
 import { openMemberMenu } from "../tests/member";
 import { oneTimeCode } from "./one-time-code";
 
+// 닉네임은 겹칠 수 없어 실행마다 새로 만든다.
+const nickname = `김치${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}`;
+
 async function login(page: Page, first = false) {
   await page.goto("/login");
   await page.getByRole("link", { name: "카카오로 로그인" }).click();
   await page.getByRole("link", { name: "테스트 회원", exact: true }).click();
   if (first) {
-    // 처음 로그인해 지도를 열면 튜토리얼이 뜬다. 끝까지 넘겨야 지도를 쓸 수 있다.
+    // 처음 로그인하면 닉네임을 정해야 가입이 끝난다. 그 전에는 다른 화면으로 갈 수 없다.
+    await expect(
+      page.getByRole("heading", { name: "프로필 등록", exact: true }),
+    ).toBeVisible();
+    await page.goto("/mypage");
+    await expect(page).toHaveURL(/\/signup$/);
+    await page.getByLabel("닉네임").fill(nickname);
+    await page.getByRole("button", { name: "가입 완료", exact: true }).click();
+    // 가입을 마치고 지도를 처음 열면 튜토리얼이 뜬다. 끝까지 넘겨야 지도를 쓸 수 있다.
     const tutorial = page.getByRole("dialog");
     await expect(tutorial.getByText("1 / 4")).toBeVisible();
     for (let step = 0; step < 3; step++)
@@ -17,7 +28,7 @@ async function login(page: Page, first = false) {
     await expect(tutorial).toHaveCount(0);
   }
   const nav = await openMemberMenu(page);
-  await expect(nav.getByRole("link", { name: "계정 관리" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "마이페이지" })).toBeVisible();
 }
 
 // 계정은 통합 브라우저 테스트 서버가 시작할 때 서버 명령과 같은 코드로 만든다.
@@ -157,7 +168,7 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await page.goto(detail!);
   await page.getByRole("button", { name: "좋아요 추가" }).click();
   await expect(page.getByText("좋아요 1개", { exact: true })).toBeVisible();
-  await page.goto("/likes");
+  await page.goto("/mypage");
   await expect(
     page.getByRole("link", { name: new RegExp(name) }),
   ).toBeVisible();
@@ -200,9 +211,19 @@ test("실제 서버에서 사진 제보 승인 후 지도 필터·좋아요·오
   await expect(
     page.getByText("인증 날짜 (국산김치맵 제보 승인)", { exact: true }).first(),
   ).toBeVisible();
+  // 승인된 제보의 근거에는 제보자의 닉네임이 나오고, 그 제보가 랭킹에 잡힌다.
+  await expect(page.getByText(nickname, { exact: true }).first()).toBeVisible();
+  await page.goto("/rankings");
+  const mine = page
+    .locator(".ranking-list")
+    .getByRole("listitem")
+    .filter({ hasText: nickname });
+  await expect(mine).toContainText("순위 1");
+  await expect(mine).toContainText("1건");
+  await page.goto(detail!);
   await page.getByRole("button", { name: "좋아요 추가" }).click();
   await expect(page.getByText("좋아요 2개", { exact: true })).toBeVisible();
-  await page.goto("/likes");
+  await page.goto("/mypage");
   await expect(
     page.getByRole("link", { name: new RegExp(name) }),
   ).toBeVisible();

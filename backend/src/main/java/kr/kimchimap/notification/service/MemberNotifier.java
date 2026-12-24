@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/** 커밋된 가입·탈퇴를 운영 채널로 알린다. 회원 테이블에는 이메일·닉네임이 없으므로 사실과 전체 회원 수만 보낸다. 표시 이름이 생기면 문구 조립에 한 줄을 더한다. */
+/** 커밋된 가입·탈퇴를 운영 채널로 알린다. 가입은 닉네임을 정해 프로필 등록을 마친 때다. 닉네임은 바깥 채널로 보내지 않고 사실과 전체 회원 수만 보낸다. */
 @Service
 public class MemberNotifier {
   private static final DateTimeFormatter TIME =
@@ -55,7 +55,7 @@ public class MemberNotifier {
             });
   }
 
-  /** 로그인·탈퇴 요청은 알림을 기다리지 않는다. 큐가 가득 차면 알림만 버린다. */
+  /** 가입·탈퇴 요청은 알림을 기다리지 않는다. 큐가 가득 차면 알림만 버린다. */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
   public void onMemberChange(MemberChange change) {
     if (webhook == null) return;

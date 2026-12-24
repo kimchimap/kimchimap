@@ -218,7 +218,7 @@ class MediaRetentionIntegrationTest extends ApplicationIntegrationSupport {
     informationReport(gone, restaurant, signalPhoto);
     report(leaving, restaurant, leavingPhoto);
     jdbc.update(
-        "UPDATE app.member SET status='WITHDRAWN',provider_subject=NULL,security_version=security_version+1 WHERE id=?",
+        "UPDATE app.member SET status='WITHDRAWN',provider_subject=NULL,nickname=NULL,profile_media_id=NULL,security_version=security_version+1 WHERE id=?",
         gone.id());
     jdbc.update(
         "INSERT INTO app.member_security_history(member_id,action,reason,actor_reference,created_at) VALUES (?,'WITHDRAWN:USER','테스트 과거 탈퇴',?,"
@@ -440,7 +440,7 @@ class MediaRetentionIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private User user(boolean admin) {
-    var member = members.loginWithVerifiedKakaoSubject("test-retention-" + UUID.randomUUID());
+    var member = join(members, "test-retention-" + UUID.randomUUID());
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(

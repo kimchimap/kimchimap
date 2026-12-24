@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
-// 통제된 인증 응답으로 회원이나 관리자로 로그인한 상태를 만든다.
+export const nickname = "테스트김치";
+
+// 통제된 인증 응답으로 가입을 마친 회원이나 관리자로 로그인한 상태를 만든다.
 // 처음 지도를 열 때 뜨는 튜토리얼은 그것을 보는 검사에서만 남긴다.
 export async function signIn(
   page: Page,
@@ -20,7 +22,9 @@ export async function signIn(
     }),
   );
   await page.route("**/api/v1/members/me", (route) =>
-    route.fulfill({ json: { id: "test-member", role } }),
+    route.fulfill({
+      json: { id: "test-member", role, registered: true, nickname },
+    }),
   );
 }
 
@@ -30,7 +34,7 @@ export async function openMemberMenu(page: Page) {
   await expect(
     nav
       .getByRole("button", { name: "메뉴", exact: true })
-      .or(nav.getByRole("link", { name: "계정 관리" })),
+      .or(nav.getByRole("link", { name: "마이페이지" })),
   ).toBeVisible();
   const toggle = nav.getByRole("button", { name: "메뉴", exact: true });
   if (

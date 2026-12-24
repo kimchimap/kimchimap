@@ -27,8 +27,13 @@ export function OriginFilters({
     <fieldset className="kimchi-filters">
       <legend className="sr-only">김치 원산지 필터</legend>
       <div
-        className="ingredient-filter"
-        style={{ "--selected": selectedIndex } as CSSProperties}
+        className="segments"
+        style={
+          {
+            "--selected": selectedIndex,
+            "--count": choices.length,
+          } as CSSProperties
+        }
       >
         {choices.map((choice, index) => (
           <button

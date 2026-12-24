@@ -15,8 +15,23 @@ import { readPlace } from "../report/place";
 import { searchRestaurants } from "./api";
 vi.mock("./api", () => ({ searchRestaurants: vi.fn() }));
 vi.mock("./MapCanvas", () => ({
-  MapCanvas: ({ picked }: { picked?: { name: string } }) => (
-    <p>테스트 지도 핀 {picked ? picked.name : "없음"}</p>
+  MapCanvas: ({
+    picked,
+    location,
+    onLocate,
+  }: {
+    picked?: { name: string };
+    location?: { latitude: number; longitude: number };
+    onLocate: () => void;
+  }) => (
+    <>
+      <p>테스트 지도 핀 {picked ? picked.name : "없음"}</p>
+      <p>
+        테스트 현재 위치{" "}
+        {location ? `${location.latitude},${location.longitude}` : "없음"}
+      </p>
+      <button onClick={onLocate}>현재 위치 보기</button>
+    </>
   ),
 }));
 const searched = {
@@ -130,9 +145,41 @@ it("위치를 자동 요청하지 않고 권한 거부 후 지역 검색을 유�
   vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
   show();
   expect(locate).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "내 주변 찾기" }));
+  expect(
+    screen.queryByRole("button", { name: "내 주변 찾기" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "현재 위치 보기" }));
   expect(await screen.findByText(/위치 권한이 꺼져 있어요/)).toBeVisible();
+  expect(screen.getByText("테스트 현재 위치 없음")).toBeInTheDocument();
   expect(screen.getByLabelText("기본 지역 선택")).toBeEnabled();
+});
+it("현재 위치 보기를 누르면 지도를 내 위치로 옮기고 그 자리를 지도에 넘긴다", async () => {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition: (success: PositionCallback) =>
+        success({
+          coords: { latitude: 37.4979, longitude: 127.0276 },
+        } as GeolocationPosition),
+    },
+  });
+  vi.mocked(searchRestaurants).mockResolvedValue({ items: [] });
+  show();
+  await userEvent.click(screen.getByRole("button", { name: "현재 위치 보기" }));
+  expect(
+    await screen.findByText("테스트 현재 위치 37.4979,127.0276"),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(searchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        center: { latitude: 37.4979, longitude: 127.0276 },
+        radiusMeters: 3000,
+      }),
+      expect.any(AbortSignal),
+    ),
+  );
+  // 검색 범위는 그대로 현재 지도 영역이다.
+  expect(screen.getByLabelText("검색 범위")).toHaveValue("bounds");
 });
 
 it("지역 변경 때 이전 검색을 취소하고 늦은 결과를 새 목록에 섞지 않는다", async () => {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { AccountPage } from "./AccountPage";
+import { MyPage } from "../mypage/MyPage";
 import { logout, sessionSnapshot, withdrawAccount } from "./session";
 vi.mock("./session", () => ({
   sessionSnapshot: vi.fn(),
@@ -21,7 +21,7 @@ beforeEach(() => {
 function show() {
   render(
     <MemoryRouter>
-      <AccountPage />
+      <MyPage tab="account" />
     </MemoryRouter>,
   );
 }
@@ -41,10 +41,9 @@ it("확인하지 않은 회원 탈퇴를 차단하고 팝업에서 한 번 더 �
   expect(withdrawAccount).not.toHaveBeenCalled();
   await user.click(confirm("회원 탈퇴"));
   expect(await screen.findByRole("status")).toHaveTextContent("탈퇴했어요");
-  expect(screen.getByRole("link", { name: "지도로 돌아가기" })).toHaveAttribute(
-    "href",
-    "/",
-  );
+  expect(
+    screen.getByRole("link", { name: "처음으로 돌아가기" }),
+  ).toHaveAttribute("href", "/");
   expect(withdrawAccount).toHaveBeenCalledTimes(1);
 });
 it("관리자 계정에는 탈퇴 대신 서버에서 정지하라고 알리고 로그아웃은 그대로 둔다", () => {

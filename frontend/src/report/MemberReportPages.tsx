@@ -61,18 +61,7 @@ export function NewReportPage() {
   );
 }
 
-export function MemberReportsPage() {
-  return (
-    <main id="main-content">
-      <h1>내 제보</h1>
-      <MemberGate>
-        <ReportList />
-      </MemberGate>
-    </main>
-  );
-}
-
-function ReportList() {
+export function MemberReportList() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const [state, setState] = useState("");
   const query = useInfiniteQuery({
@@ -197,7 +186,7 @@ export function MemberReportDetailPage() {
   const { id = "" } = useParams();
   return (
     <main id="main-content">
-      <Link className="back-link" to="/reports">
+      <Link className="back-link" to="/mypage/reports">
         제보 목록으로 돌아가기
       </Link>
       <ReportDetail key={id} id={id} />

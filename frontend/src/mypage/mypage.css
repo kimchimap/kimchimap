@@ -1,0 +1,30 @@
+/* 마이페이지: 프로필 줄과 탭 */
+.mypage {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.mypage > section {
+  margin: 0;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-row > div {
+  display: grid;
+  min-width: 0;
+}
+.profile-row strong {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.profile-row a {
+  justify-self: start;
+  padding-block: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}

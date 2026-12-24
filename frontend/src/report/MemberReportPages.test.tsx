@@ -15,11 +15,8 @@ import {
   sendReport,
   type Report,
 } from "./api";
-import {
-  MemberReportDetailPage,
-  MemberReportsPage,
-  NewReportPage,
-} from "./MemberReportPages";
+import { MemberReportDetailPage, NewReportPage } from "./MemberReportPages";
+import { MyPage } from "../mypage/MyPage";
 import { ClaimEditor } from "./ClaimEditor";
 import { placeReportPath } from "./place";
 vi.mock("../auth/session", () => ({
@@ -83,7 +80,7 @@ function show() {
   return render(
     withClient(
       <MemoryRouter>
-        <MemberReportsPage />
+        <MyPage tab="reports" />
       </MemoryRouter>,
     ),
   );

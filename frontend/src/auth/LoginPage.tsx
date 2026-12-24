@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { KakaoButton } from "./KakaoButton";
 import { takeReturnPath } from "./returnPath";
 import { restoreSession, sessionSnapshot, subscribeSession } from "./session";
 import { StatePanel } from "../ui/StatePanel";
@@ -16,10 +17,7 @@ export function LoginPage() {
       {parameters.has("error") && (
         <p role="alert">로그인하지 못했어요. 다시 시도해 주세요.</p>
       )}
-      <a className="login-button" href="/api/v1/auth/login/kakao">
-        카카오로 로그인
-      </a>
-      <p>로그인할 때 카카오 회원 식별 정보만 사용해요.</p>
+      <KakaoButton>카카오로 로그인</KakaoButton>
       <Link to="/">국산김치맵 소개 보기</Link>
     </main>
   );
@@ -32,9 +30,15 @@ export function AuthCompletePage() {
     void restoreSession();
   }, []);
   useEffect(() => {
-    if (session.status === "authenticated")
-      void navigate(takeReturnPath() ?? "/", { replace: true });
-  }, [session.status, navigate]);
+    if (session.status !== "authenticated") return;
+    // 가입을 마치지 않았으면 돌아갈 화면은 프로필 등록 뒤에 쓴다.
+    void navigate(
+      session.member.registered === false
+        ? "/signup"
+        : (takeReturnPath() ?? "/"),
+      { replace: true },
+    );
+  }, [session, navigate]);
   const failed = ["anonymous", "expired", "unavailable"].includes(
     session.status,
   );

@@ -103,8 +103,7 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
       assertThat(get("/api/v1/media/" + id + suffix).statusCode()).isEqualTo(401);
     }
     var file = request("GET", "/api/v1/media/" + id, owner);
-    var administrator =
-        members.loginWithVerifiedKakaoSubject("test-admin-media-" + UUID.randomUUID());
+    var administrator = join(members, "test-admin-media-" + UUID.randomUUID());
     members.changeSecurity(administrator.id(), "ADMIN", "ACTIVE", "테스트 관리자 지정", "test-operator");
     String admin = jwt.issue(signIn(sessions, members.requireActive(administrator.id())).session());
     assertThat(request("GET", "/api/v1/media/" + id + "?original=true", admin).statusCode())
@@ -169,10 +168,7 @@ class LikesMediaIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private String token() {
-    return jwt.issue(
-        sessions
-            .create(members.loginWithVerifiedKakaoSubject("test-media-" + UUID.randomUUID()))
-            .session());
+    return jwt.issue(sessions.create(join(members, "test-media-" + UUID.randomUUID())).session());
   }
 
   private UUID restaurant(boolean published) {

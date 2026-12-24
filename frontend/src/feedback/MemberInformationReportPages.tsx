@@ -181,18 +181,7 @@ function NewReport({ restaurantId }: { restaurantId: string }) {
   );
 }
 
-export function MemberInformationReportsPage() {
-  return (
-    <main id="main-content">
-      <h1>내 신고</h1>
-      <MemberGate>
-        <ReportList />
-      </MemberGate>
-    </main>
-  );
-}
-
-function ReportList() {
+export function MemberInformationReportList() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const [state, setState] = useState("");
   const query = useInfiniteQuery({
@@ -300,7 +289,7 @@ export function MemberInformationReportDetailPage() {
   const { id = "" } = useParams();
   return (
     <main id="main-content">
-      <Link className="back-link" to="/information-reports">
+      <Link className="back-link" to="/mypage/information-reports">
         신고 목록으로 돌아가기
       </Link>
       <ReportDetail key={id} id={id} />

@@ -388,7 +388,7 @@ test("내 제보는 빈 상태 두 가지를 구분하고 상세에서 확인을
     return route.fulfill({ json: { id: "test-report", state, version: 2 } });
   });
 
-  await page.goto("/reports");
+  await page.goto("/mypage/reports");
   await page.getByLabel("제보 상태").selectOption("APPROVED");
   await expect(
     page.getByRole("heading", { name: "‘승인’ 상태인 제보가 없어요" }),

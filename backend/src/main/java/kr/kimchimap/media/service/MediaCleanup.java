@@ -54,7 +54,27 @@ public class MediaCleanup {
             purgeEvidence(
                 now.minus(settings.closedEvidenceRetention()),
                 now.minus(settings.withdrawnMemberRetention())));
+    step("unused-avatar", this::removeUnusedAvatars);
     step("orphan-file", () -> removeOrphanFiles(now.minus(settings.orphanRetention())));
+  }
+
+  private int removeUnusedAvatars() {
+    int removed = 0;
+    for (Stored row : media.unusedAvatars(settings.batchSize())) {
+      // 예전 사진을 다시 프로필로 고르는 요청과 엇갈리지 않게, 행을 잠근 뒤 새 문장으로 다시 판정한다.
+      boolean marked =
+          Boolean.TRUE.equals(
+              transactions.execute(
+                  status -> {
+                    media.lock(row.id());
+                    return media.markUnusedAvatarDeleting(row.id());
+                  }));
+      if (marked && deleteFiles(row.storageKey())) {
+        media.deleteMarked(row.id());
+        removed++;
+      }
+    }
+    return removed;
   }
 
   private int removeTemporary(Instant cutoff) {
