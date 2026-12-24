@@ -9,7 +9,7 @@ vi.mock("./sdk", async (original) => ({
   loadMapSdk: vi.fn(),
 }));
 afterEach(() => vi.unstubAllGlobals());
-it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관찰을 정리한다", async () => {
+it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관찰을 정리하고, 지도를 눌러 위치를 고르는 길은 두지 않는다", async () => {
   const disconnect = vi.fn(),
     add = vi.fn(),
     remove = vi.fn(),
@@ -46,7 +46,6 @@ it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관
     event: { addListener: add, removeListener: remove },
   } as unknown as KakaoMaps;
   vi.mocked(loadMapSdk).mockResolvedValue(sdk);
-  const picked = vi.fn();
   const selected = vi.fn(),
     bounds = vi.fn();
   const view = (
@@ -59,7 +58,6 @@ it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관
         selected=""
         onBounds={bounds}
         onSelect={selected}
-        onPick={picked}
       />
     </StrictMode>
   );
@@ -67,13 +65,16 @@ it("개발 모드와 결과 변경에서 생성한 마커·이벤트·크기 관
     view([{ id: "first", latitude: 37.56, longitude: 126.97 }]),
   );
   await waitFor(() =>
-    expect(add.mock.calls.some((call) => call[1] === "click")).toBe(true),
+    expect(
+      add.mock.calls.some((call) => call[0] === map && call[1] === "dragend"),
+    ).toBe(true),
   );
-  const click = add.mock.calls.find(
-    (call) => call[0] === map && call[1] === "click",
-  )?.[2];
-  click({ latLng: point });
-  expect(picked).toHaveBeenCalledWith({ latitude: 37.56, longitude: 126.97 });
+  expect(
+    add.mock.calls.some((call) => call[0] === map && call[1] === "click"),
+  ).toBe(false);
+  expect(
+    screen.queryByRole("button", { name: "지도 중심 위치 선택" }),
+  ).not.toBeInTheDocument();
   rerender(view([{ id: "second", latitude: 37.57, longitude: 126.98 }]));
   expect(detach).toHaveBeenCalledWith(null);
   unmount();
@@ -126,21 +127,28 @@ it("핀마다 재료 종류의 이미지와 이름을 붙이고 범례를 보여
     longitude: 126.97,
     ...(markerIngredientIds ? { markerIngredientIds } : {}),
   });
-  render(
+  const items = [
+    shop("배추", [cabbage]),
+    shop("고춧가루", [pepper]),
+    shop("둘 다", [cabbage, pepper]),
+    shop("미확인", []),
+    shop("이전 응답"),
+  ];
+  const view = (picked?: {
+    latitude: number;
+    longitude: number;
+    name: string;
+  }) => (
     <MapCanvas
       center={{ latitude: 37.56, longitude: 126.97 }}
-      items={[
-        shop("배추", [cabbage]),
-        shop("고춧가루", [pepper]),
-        shop("둘 다", [cabbage, pepper]),
-        shop("미확인", []),
-        shop("이전 응답"),
-      ]}
+      items={items}
       selected=""
       onBounds={() => {}}
       onSelect={() => {}}
-    />,
+      picked={picked}
+    />
   );
+  const { rerender } = render(view());
   const legend = await screen.findByRole("list", { name: "지도 핀 안내" });
   expect(
     within(legend)
@@ -158,6 +166,13 @@ it("핀마다 재료 종류의 이미지와 이름을 붙이고 범례를 보여
   const images = markers.map((marker) => marker.image);
   expect(new Set(images.slice(0, 4)).size).toBe(4);
   expect(images[4]).toBe(images[3]);
+  // 검색 결과에서 고른 가게의 자리에만 제보용 핀을 하나 더 세운다.
+  rerender(
+    view({ latitude: 37.57, longitude: 126.98, name: "가상 검색 가게" }),
+  );
+  await waitFor(() => expect(markers).toHaveLength(6));
+  expect(markers[5]!.title).toBe("검색한 가게 가상 검색 가게");
+  expect(images).not.toContain(markers[5]!.image);
 });
 it("지도를 불러오지 못하면 핀 범례를 보여 주지 않는다", async () => {
   vi.mocked(loadMapSdk).mockRejectedValue(new Error("MAP_KEY_MISSING"));

@@ -25,7 +25,7 @@ const steps: { title: string; body: string; picture: ReactNode }[] = [
   },
   {
     title: "없는 가게는 제보해 주세요",
-    body: "가게 이름을 검색해 ‘이 가게 제보하기’를 누르고 원산지 표시판 사진을 올려 주세요.",
+    body: "가게 이름을 검색해 고르면 지도에 표시돼요. ‘이 가게 제보하기’를 누르고 원산지 표시판 사진을 올려 주세요.",
     picture: <ExampleSearch />,
   },
 ];

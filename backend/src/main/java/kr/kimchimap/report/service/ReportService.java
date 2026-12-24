@@ -209,6 +209,8 @@ public class ReportService {
       throw invalid("실제 관찰일과 공개 동의를 확인해 주세요.");
     if ((input.restaurantId() == null) == (input.newRestaurant() == null))
       throw invalid("기존 가게 또는 새 가게 정보 중 하나를 선택해 주세요.");
+    if (input.newRestaurant() != null && input.newRestaurant().placeId() == null)
+      throw invalid("새 가게는 지도에서 검색해 고른 뒤 제보해 주세요.");
     if (input.newRestaurant() != null && input.scopeId() != null)
       throw invalid("새 가게는 새 김치 품목으로 제보해 주세요.");
     if (input.restaurantId() != null && !reports.publishedRestaurant(input.restaurantId()))

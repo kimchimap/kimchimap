@@ -32,36 +32,45 @@
   color: var(--ink);
 }
 .example-search {
-  margin: 0;
-  padding: 4px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.example-search > div {
+  width: 100%;
+  padding: 20px 24px;
   background: var(--surface);
   border-radius: 16px;
-  list-style: none;
 }
-.example-search li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  font-weight: 600;
-}
+.example-search strong,
 .example-search small {
   display: block;
+}
+.example-search small {
+  margin-top: 2px;
   color: var(--ink-soft);
   font-size: 13px;
   font-weight: 500;
 }
-.example-search b {
-  flex: none;
-  padding: 8px 14px;
-  background: var(--fill);
-  border-radius: 12px;
-  font-size: 14px;
+.example-search span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
 }
-.example-search b.is-known {
-  background: var(--pepper-pale);
-  color: var(--pepper-press);
+.example-search b {
+  padding: 12px 18px;
+  background: var(--pepper);
+  border-radius: 14px;
+  color: white;
+  font-size: 15px;
+}
+.example-search i {
+  padding: 12px 18px;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
 }
 .example-filter {
   display: grid;

@@ -120,6 +120,33 @@ it("좋아요 변경 후 서버 상태를 다시 확인한다", async () => {
   expect(await screen.findByText("좋아요 3개")).toBeInTheDocument();
   expect(setLike).toHaveBeenCalledWith("test-restaurant", true);
 });
+it("좋아요 수를 처음 읽는 도중에 눌러도 누른 뒤의 수를 보여 준다", async () => {
+  let answerFirst: (value: { count: number }) => void = () => {};
+  vi.mocked(getLikeCount)
+    .mockReset()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+    )
+    .mockResolvedValue({ count: 1 });
+  vi.mocked(getLikeStatus)
+    .mockResolvedValueOnce({ saved: false })
+    .mockResolvedValue({ saved: true });
+  vi.mocked(setLike).mockResolvedValue();
+  show(<LikeToggle restaurantId="test-restaurant" />);
+  const user = userEvent.setup();
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: "좋아요 추가" })).toBeEnabled(),
+  );
+  await user.click(screen.getByRole("button", { name: "좋아요 추가" }));
+  await screen.findByRole("button", { name: "좋아요 해제" });
+  // 누르기 전에 보낸 요청이 뒤늦게 0으로 답해도 화면에 남지 않는다.
+  answerFirst({ count: 0 });
+  expect(await screen.findByText("좋아요 1개")).toBeInTheDocument();
+  expect(screen.queryByText("좋아요 0개")).not.toBeInTheDocument();
+});
 it("좋아요 수를 단추 안에 천 단위로 끊어 보여 준다", async () => {
   vi.mocked(getLikeCount).mockResolvedValue({ count: 1204 });
   vi.mocked(getLikeStatus).mockResolvedValue({ saved: false });
