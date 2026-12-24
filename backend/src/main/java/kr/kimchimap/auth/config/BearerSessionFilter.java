@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import kr.kimchimap.auth.service.JwtService;
 import kr.kimchimap.auth.service.SessionService;
 import kr.kimchimap.global.web.ApiException;
@@ -21,6 +22,10 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class BearerSessionFilter extends OncePerRequestFilter {
+  // 프로필 등록을 마치기 전에는 내 정보 확인, 프로필 저장과 사진 올리기, 로그아웃, 탈퇴만 받는다.
+  private static final Pattern OPEN_BEFORE_PROFILE =
+      Pattern.compile("/api/v1/(auth/.*|members/me|members/me/profile|media/avatars)");
+
   private final JwtService jwt;
   private final SessionService sessions;
   private final ApiProblemWriter problems;
@@ -51,6 +56,11 @@ public class BearerSessionFilter extends OncePerRequestFilter {
               UUID.fromString(token.getClaimAsString("sid")),
               UUID.fromString(token.getSubject()),
               ((Number) token.getClaim("ver")).longValue());
+      if (!member.registered()
+          && !OPEN_BEFORE_PROFILE.matcher(request.getServletPath()).matches()) {
+        problems.write(response, 403, "PROFILE_REQUIRED", "닉네임을 정해 가입을 마쳐 주세요.");
+        return;
+      }
       var context = SecurityContextHolder.createEmptyContext();
       context.setAuthentication(
           new UsernamePasswordAuthenticationToken(

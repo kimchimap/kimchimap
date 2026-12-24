@@ -138,7 +138,7 @@ class DomesticPublicationIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   private String token(boolean admin) {
-    var member = members.loginWithVerifiedKakaoSubject("test-domestic-" + UUID.randomUUID());
+    var member = join(members, "test-domestic-" + UUID.randomUUID());
     if (admin) members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 관리자", "test-fixture");
     return jwt.issue(signIn(sessions, members.requireActive(member.id())).session());
   }

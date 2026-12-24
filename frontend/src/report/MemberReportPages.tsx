@@ -32,13 +32,12 @@ import {
   type Report,
 } from "./api";
 import { classificationLabels } from "./labels";
-import { placeUrl, readLocation, readPlace } from "./place";
+import { placeUrl, readPlace } from "./place";
 
 export function NewReportPage() {
   const [params] = useSearchParams();
   const restaurantId = params.get("restaurantId");
   const place = readPlace(params);
-  const location = readLocation(params);
   return (
     <main id="main-content">
       <h1>원산지 제보</h1>
@@ -47,12 +46,10 @@ export function NewReportPage() {
           <ReportForm restaurantId={restaurantId} />
         ) : place ? (
           <ReportForm place={place} />
-        ) : location ? (
-          <ReportForm location={location} />
         ) : (
           <StatePanel
             title="제보할 가게를 먼저 골라 주세요"
-            description="지도 화면에서 가게 이름을 검색해 이 가게 제보하기를 누르면 돼요. 검색되지 않는 가게는 지도에서 위치를 눌러 제보할 수 있어요."
+            description="지도 화면에서 가게 이름을 검색해 고른 뒤 이 가게 제보하기를 누르면 돼요."
           >
             <Link className="primary-button" to="/">
               지도로 가기
@@ -64,18 +61,7 @@ export function NewReportPage() {
   );
 }
 
-export function MemberReportsPage() {
-  return (
-    <main id="main-content">
-      <h1>내 제보</h1>
-      <MemberGate>
-        <ReportList />
-      </MemberGate>
-    </main>
-  );
-}
-
-function ReportList() {
+export function MemberReportList() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const [state, setState] = useState("");
   const query = useInfiniteQuery({
@@ -200,7 +186,7 @@ export function MemberReportDetailPage() {
   const { id = "" } = useParams();
   return (
     <main id="main-content">
-      <Link className="back-link" to="/reports">
+      <Link className="back-link" to="/mypage/reports">
         제보 목록으로 돌아가기
       </Link>
       <ReportDetail key={id} id={id} />
@@ -397,23 +383,32 @@ function ReportBody({
       </section>
       {editable && (
         <>
-          <button
-            type="button"
-            className="wide-button"
-            aria-expanded={editing}
-            onClick={() => onEditing(!editing)}
-          >
-            {editing ? "고치기 그만두기" : "제보 고치기"}
-          </button>
-          {editing && (
-            <ReportForm
-              key={report.version}
-              {...(submission.restaurantId
-                ? { restaurantId: submission.restaurantId }
-                : {})}
-              existing={report}
-              onSaved={() => onDone("제보를 고쳤어요.")}
-            />
+          {place && !place.placeId ? (
+            <p className="field-help">
+              지도에서 위치만 골라 접수한 예전 제보는 고칠 수 없어요. 철회한 뒤
+              가게를 검색해 다시 제보해 주세요.
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="wide-button"
+                aria-expanded={editing}
+                onClick={() => onEditing(!editing)}
+              >
+                {editing ? "고치기 그만두기" : "제보 고치기"}
+              </button>
+              {editing && (
+                <ReportForm
+                  key={report.version}
+                  {...(submission.restaurantId
+                    ? { restaurantId: submission.restaurantId }
+                    : {})}
+                  existing={report}
+                  onSaved={() => onDone("제보를 고쳤어요.")}
+                />
+              )}
+            </>
           )}
           <WithdrawForm
             key={`withdraw-${report.version}`}

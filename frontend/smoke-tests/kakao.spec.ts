@@ -18,7 +18,7 @@ test("카카오 지도 SDK·타일과 로그인 인가 진입을 확인한다", 
   });
   await page.goto("/");
   await expect(
-    page.getByRole("button", { name: "지도 중심 위치 선택", exact: true }),
+    page.getByRole("button", { name: "지도 확대", exact: true }),
   ).toBeVisible({ timeout: 25_000 });
   try {
     await expect.poll(() => tiles, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -27,10 +27,11 @@ test("카카오 지도 SDK·타일과 로그인 인가 진입을 확인한다", 
     throw error;
   }
   expect(await page.locator("script#kakao-map-sdk").count()).toBe(1);
-  await page
-    .getByRole("button", { name: "지도 중심 위치 선택", exact: true })
-    .click();
-  await expect(page.getByRole("region", { name: "제보할 위치" })).toBeVisible();
+  // 지도를 눌러서는 제보할 자리를 고를 수 없다.
+  await page.getByLabel("카카오 지도").click({ position: { x: 40, y: 40 } });
+  await expect(page.getByRole("region", { name: "검색한 가게" })).toHaveCount(
+    0,
+  );
   const begin = await page.request.get("/api/v1/auth/login/kakao", {
     maxRedirects: 0,
   });
@@ -53,16 +54,20 @@ test("카카오 지도 SDK·타일과 로그인 인가 진입을 확인한다", 
   expect(destination.hostname).toBe("accounts.kakao.com");
 });
 
-test("카카오 장소 검색 결과에서 가게를 원산지 보기나 제보로 잇는다", async ({
+test("카카오 장소 검색 결과에서 고른 가게만 지도에 세우고 원산지 보기나 제보로 잇는다", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByLabel("지역·가게 찾기").fill("김치찌개");
   await page.getByRole("button", { name: "찾기", exact: true }).click();
+  const first = page.locator(".region-results li > button").first();
+  await expect(first).toBeVisible({ timeout: 20_000 });
+  await first.click();
   await expect(
     page
-      .getByRole("link", { name: /이 가게 제보하기/ })
-      .or(page.getByRole("button", { name: /원산지 보기/ }))
+      .getByRole("region", { name: "검색한 가게" })
+      .getByRole("link", { name: "이 가게 제보하기" })
+      .or(page.getByLabel("선택한 가게 상세"))
       .first(),
   ).toBeVisible({ timeout: 20_000 });
 });

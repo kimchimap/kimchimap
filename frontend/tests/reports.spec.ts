@@ -1,8 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { noSidewaysScroll, pixel, signIn } from "./member";
 
-for (const newLocation of [false, true]) {
-  test(`${newLocation ? "신규 위치" : "기존 가게"} 제보에서 응답 실패 후 중복 요청 키를 유지한다`, async ({
+// 새 가게는 지도에서 검색해 고른 가게로만 제보한다.
+const searchedPlace =
+  "/reports/new?placeId=12345&name=" +
+  encodeURIComponent("가상 테스트 & 보쌈") +
+  "&address=" +
+  encodeURIComponent("서울 테스트구 테스트로 2") +
+  "&latitude=37.51&longitude=127.01&phone=02-123-4567";
+
+for (const newShop of [false, true]) {
+  test(`${newShop ? "검색으로 고른 새 가게" : "기존 가게"} 제보에서 응답 실패 후 중복 요청 키를 유지한다`, async ({
     page,
   }) => {
     await page.route("**/api/v1/auth/csrf", (route) =>
@@ -49,13 +57,14 @@ for (const newLocation of [false, true]) {
     const keys: string[] = [];
     await page.route("**/api/v1/reports", (route) => {
       keys.push(route.request().headers()["idempotency-key"]!);
-      if (newLocation) {
+      if (newShop) {
         expect(route.request().postDataJSON().restaurantId).toBeUndefined();
         expect(route.request().postDataJSON().newRestaurant).toMatchObject({
-          name: "가상 테스트 신규 업소",
-          address: "테스트 서울 주소",
-          latitude: 37.5665,
-          longitude: 126.978,
+          placeId: "12345",
+          name: "가상 테스트 & 보쌈",
+          address: "서울 테스트구 테스트로 2",
+          latitude: 37.51,
+          longitude: 127.01,
         });
       }
       expect(route.request().postDataJSON()).toMatchObject({
@@ -66,13 +75,14 @@ for (const newLocation of [false, true]) {
       return route.fulfill({ status: 503, json: { code: "TEST_FAILURE" } });
     });
     await page.goto(
-      newLocation
-        ? "/reports/new?latitude=37.5665&longitude=126.978"
-        : "/reports/new?restaurantId=test-restaurant",
+      newShop ? searchedPlace : "/reports/new?restaurantId=test-restaurant",
     );
-    if (newLocation) {
-      await page.getByLabel("가게 이름").fill("가상 테스트 신규 업소");
-      await page.getByLabel("가게 주소").fill("테스트 서울 주소");
+    if (newShop) {
+      // 새 가게는 검색으로 고른 가게만 받으므로 이름과 주소를 적는 칸이 없다.
+      await expect(
+        page.getByRole("heading", { name: "가상 테스트 & 보쌈" }),
+      ).toBeVisible();
+      await expect(page.getByLabel("가게 이름")).toHaveCount(0);
     }
     await page.getByLabel("메뉴 또는 제공 품목 이름").fill("테스트 반찬 김치");
     await page.getByLabel("표시판을 실제 확인한 날짜").fill("2026-09-01");
@@ -127,13 +137,15 @@ test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제�
     sent++;
     return route.fulfill({ status: 201, json: { id: "test-report" } });
   });
-  await page.goto("/reports/new?latitude=37.5665&longitude=126.978");
-  await expect(page.getByText("위도 37.56650, 경도 126.97800")).toBeVisible();
+  await page.goto(searchedPlace);
+  await expect(
+    page.getByRole("heading", { name: "가상 테스트 & 보쌈" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "제보 제출", exact: true }).click();
-  const name = page.getByLabel("가게 이름");
+  const name = page.getByLabel("메뉴 또는 제공 품목 이름");
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("가게 이름을 적어 주세요.")).toBeVisible();
+  await expect(page.getByText("메뉴나 품목 이름을 적어 주세요.")).toBeVisible();
   await expect(
     page.getByText("표시판 사진을 1장 이상 올려 주세요."),
   ).toBeVisible();
@@ -156,7 +168,7 @@ test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제�
       .getByRole("option", { name: "배추" }),
   ).toBeDisabled();
 
-  await name.fill("가상 테스트 가게");
+  await name.fill("테스트 반찬 김치");
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await page
     .getByRole("banner")
@@ -168,7 +180,7 @@ test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제�
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(name).toHaveValue("가상 테스트 가게");
+  await expect(name).toHaveValue("테스트 반찬 김치");
   await page
     .getByRole("banner")
     .getByRole("link", { name: "국산김치맵" })
@@ -177,13 +189,6 @@ test("빈 제보는 보내지 않고 칸마다 오류를 알리며, 적던 제�
   await expect(page).toHaveURL("/");
   await noSidewaysScroll(page);
 });
-
-const searchedPlace =
-  "/reports/new?placeId=12345&name=" +
-  encodeURIComponent("가상 테스트 & 보쌈") +
-  "&address=" +
-  encodeURIComponent("서울 테스트구 테스트로 2") +
-  "&latitude=37.51&longitude=127.01&phone=02-123-4567";
 
 test("검색으로 고른 가게는 이름과 주소를 적지 않고 제보한다", async ({
   page,
@@ -383,7 +388,7 @@ test("내 제보는 빈 상태 두 가지를 구분하고 상세에서 확인을
     return route.fulfill({ json: { id: "test-report", state, version: 2 } });
   });
 
-  await page.goto("/reports");
+  await page.goto("/mypage/reports");
   await page.getByLabel("제보 상태").selectOption("APPROVED");
   await expect(
     page.getByRole("heading", { name: "‘승인’ 상태인 제보가 없어요" }),

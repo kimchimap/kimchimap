@@ -24,7 +24,7 @@ function narrow(matches: boolean) {
   );
 }
 function show() {
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <AuthNavigation />
@@ -48,8 +48,15 @@ it("넓은 화면에서는 회원 메뉴를 펼쳐 두고 메뉴 단추를 두�
   expect(
     screen.queryByRole("button", { name: "메뉴" }),
   ).not.toBeInTheDocument();
-  for (const name of ["좋아요", "계정 관리", "내 제보", "내 신고"])
-    expect(screen.getByRole("link", { name })).toBeVisible();
+  expect(
+    screen
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["랭킹", "/rankings"],
+    ["마이페이지", "/mypage"],
+    ["다른 곳", "/somewhere"],
+  ]);
   expect(screen.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });
 it("좁은 화면에서는 메뉴 단추 하나로 접고 누르면 회원 메뉴가 열린다", async () => {
@@ -59,7 +66,7 @@ it("좁은 화면에서는 메뉴 단추 하나로 접고 누르면 회원 메�
   const toggle = screen.getByRole("button", { name: "메뉴" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(
-    screen.queryByRole("link", { name: "내 제보" }),
+    screen.queryByRole("link", { name: "마이페이지" }),
   ).not.toBeInTheDocument();
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -68,7 +75,7 @@ it("좁은 화면에서는 메뉴 단추 하나로 접고 누르면 회원 메�
     within(panel)
       .getAllByRole("link")
       .map((link) => link.textContent),
-  ).toEqual(["계정 관리", "내 제보", "내 신고", "좋아요"]);
+  ).toEqual(["랭킹", "마이페이지"]);
   expect(within(panel).getByRole("button", { name: "로그아웃" })).toBeVisible();
   expect(screen.queryByText("관리")).not.toBeInTheDocument();
 });
@@ -79,13 +86,11 @@ it("Esc를 누르면 닫고 메뉴 단추로 초점을 돌려준다", async () =
   const toggle = screen.getByRole("button", { name: "메뉴" });
   await user.click(toggle);
   await user.tab();
-  expect(screen.getByRole("link", { name: "계정 관리" })).toHaveFocus();
+  expect(screen.getByRole("link", { name: "랭킹" })).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(toggle).toHaveFocus();
-  expect(
-    screen.queryByRole("link", { name: "계정 관리" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "랭킹" })).not.toBeInTheDocument();
 });
 it("메뉴에서 다른 화면으로 가거나 바깥을 누르면 닫힌다", async () => {
   narrow(true);
@@ -93,12 +98,30 @@ it("메뉴에서 다른 화면으로 가거나 바깥을 누르면 닫힌다", a
   const user = userEvent.setup();
   const toggle = screen.getByRole("button", { name: "메뉴" });
   await user.click(toggle);
-  await user.click(screen.getByRole("link", { name: "내 신고" }));
+  await user.click(screen.getByRole("link", { name: "마이페이지" }));
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   await user.click(screen.getByRole("link", { name: "다른 곳" }));
   expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+it("가입을 마치기 전에는 화면 폭과 상관없이 로그아웃만 보여 준다", () => {
+  vi.mocked(sessionSnapshot).mockReturnValue({
+    status: "authenticated",
+    member: { id: "test-member", role: "USER", registered: false },
+  });
+  for (const compact of [false, true]) {
+    narrow(compact);
+    const { unmount } = show();
+    expect(
+      screen.queryByRole("button", { name: "메뉴" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "마이페이지" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "로그아웃" })).toBeVisible();
+    unmount();
+  }
 });
 it("관리자에게는 좁은 화면의 메뉴 안에 관리 항목 여덟 개를 접어서 보여 주고 가게라는 말을 쓴다", async () => {
   narrow(true);

@@ -36,10 +36,25 @@ public class MediaService {
   }
 
   public MediaItem upload(UUID owner, byte[] original, String contentType, String filename) {
+    requireQuota(owner);
+    return store(owner, original, images.sanitize(original, contentType, filename), "EVIDENCE");
+  }
+
+  /** 프로필 사진은 가운데를 정사각형으로 잘라 작게 줄인 것만 남기고 원본은 보관하지 않는다. */
+  public MediaItem uploadAvatar(UUID owner, byte[] original, String contentType, String filename) {
+    requireQuota(owner);
+    var clean = images.avatar(original, contentType, filename);
+    return store(owner, clean.bytes(), clean, "AVATAR");
+  }
+
+  private void requireQuota(UUID owner) {
     if (!limiter.allow(owner))
       throw new ApiException(
           HttpStatus.TOO_MANY_REQUESTS, "UPLOAD_RATE_LIMITED", "사진은 한 시간에 10장까지 첨부할 수 있습니다.");
-    var clean = images.sanitize(original, contentType, filename);
+  }
+
+  private MediaItem store(
+      UUID owner, byte[] original, ImageSanitizer.Sanitized clean, String purpose) {
     UUID id = UUID.randomUUID(), key = UUID.randomUUID();
     try {
       storage.write(key, original, clean.bytes());
@@ -53,7 +68,8 @@ public class MediaService {
           clean.bytes().length,
           clean.width(),
           clean.height(),
-          hash(clean.bytes()));
+          hash(clean.bytes()),
+          purpose);
       var row = media.find(id).orElseThrow();
       return new MediaItem(
           id,
@@ -84,9 +100,35 @@ public class MediaService {
   public void attach(UUID owner, List<UUID> ids) {
     var rows = media.lockOwned(owner, ids);
     if (rows.size() != ids.size()
-        || rows.stream().anyMatch(row -> !Set.of("TEMPORARY", "ATTACHED").contains(row.state())))
-      throw missing();
+        || rows.stream()
+            .anyMatch(
+                row ->
+                    !row.purpose().equals("EVIDENCE")
+                        || !Set.of("TEMPORARY", "ATTACHED").contains(row.state()))) throw missing();
     rows.forEach(row -> media.attach(row.id()));
+  }
+
+  /** 본인이 올린 프로필 사진만 프로필에 쓸 수 있다. 회원 행에 연결하는 것과 같은 트랜잭션에서 부른다. */
+  @Transactional
+  public void attachAvatar(UUID owner, UUID id) {
+    var rows = media.lockOwned(owner, List.of(id));
+    if (rows.size() != 1
+        || !rows.getFirst().purpose().equals("AVATAR")
+        || !Set.of("TEMPORARY", "ATTACHED").contains(rows.getFirst().state())) throw missing();
+    media.attach(id);
+  }
+
+  /** 지금 활동 중인 회원이 프로필로 쓰는 사진만 보여 준다. 탈퇴하거나 사진을 바꾸면 바로 닫힌다. */
+  public Download avatar(UUID id) {
+    var row = media.find(id).orElseThrow(MediaService::missing);
+    if (!row.purpose().equals("AVATAR")
+        || !row.state().equals("ATTACHED")
+        || !media.isActiveProfile(id)) throw missing();
+    try {
+      return new Download(storage.read(row.storageKey(), false), row.contentType());
+    } catch (IOException exception) {
+      throw unavailable();
+    }
   }
 
   @Transactional
@@ -99,8 +141,10 @@ public class MediaService {
 
   public Download publicImage(UUID id) {
     var row = media.find(id).orElseThrow(MediaService::missing);
-    if (!row.publiclyVisible() || !row.state().equals("ATTACHED") || !media.hasPublicRestaurant(id))
-      throw missing();
+    if (!row.purpose().equals("EVIDENCE")
+        || !row.publiclyVisible()
+        || !row.state().equals("ATTACHED")
+        || !media.hasPublicRestaurant(id)) throw missing();
     try {
       return new Download(storage.read(row.storageKey(), false), row.contentType());
     } catch (IOException exception) {

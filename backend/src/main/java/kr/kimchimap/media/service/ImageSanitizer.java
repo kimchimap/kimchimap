@@ -2,6 +2,7 @@ package kr.kimchimap.media.service;
 
 import jakarta.annotation.PreDestroy;
 import java.awt.Color;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class ImageSanitizer {
   public static final int MAX_ORIGINAL_BYTES = 10 * 1024 * 1024;
+  public static final int AVATAR_SIZE = 256;
   private static final int MAX_SANITIZED_BYTES = 20 * 1024 * 1024;
   private final ExecutorService workers =
       new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new SynchronousQueue<>());
@@ -27,12 +29,21 @@ public class ImageSanitizer {
   public record Sanitized(byte[] bytes, String contentType, int width, int height) {}
 
   public Sanitized sanitize(byte[] original, String claimedType, String filename) {
+    return process(original, claimedType, filename, 0);
+  }
+
+  /** 가운데를 정사각형으로 잘라 프로필 크기로 줄인다. */
+  public Sanitized avatar(byte[] original, String claimedType, String filename) {
+    return process(original, claimedType, filename, AVATAR_SIZE);
+  }
+
+  private Sanitized process(byte[] original, String claimedType, String filename, int square) {
     if (original.length == 0 || original.length > MAX_ORIGINAL_BYTES)
       throw new ApiException(
           HttpStatus.CONTENT_TOO_LARGE, "IMAGE_SIZE_LIMIT", "사진은 10MB 이하로 첨부해 주세요.");
     Future<Sanitized> future;
     try {
-      future = workers.submit(() -> decode(original, claimedType, filename));
+      future = workers.submit(() -> decode(original, claimedType, filename, square));
     } catch (RejectedExecutionException exception) {
       throw new ApiException(
           HttpStatus.TOO_MANY_REQUESTS,
@@ -58,7 +69,7 @@ public class ImageSanitizer {
     }
   }
 
-  private Sanitized decode(byte[] original, String claimedType, String filename)
+  private Sanitized decode(byte[] original, String claimedType, String filename, int square)
       throws IOException {
     try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(original))) {
       var readers = ImageIO.getImageReaders(input);
@@ -89,11 +100,8 @@ public class ImageSanitizer {
         var decoded = reader.read(0);
         if (decoded == null || warned.get() || Thread.currentThread().isInterrupted())
           throw invalid();
-        var clean =
-            new BufferedImage(
-                width,
-                height,
-                format.equals("jpeg") ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
+        int type = format.equals("jpeg") ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB;
+        var clean = new BufferedImage(width, height, type);
         var graphics = clean.createGraphics();
         try {
           if (format.equals("jpeg")) {
@@ -105,18 +113,45 @@ public class ImageSanitizer {
           graphics.dispose();
           decoded.flush();
         }
+        if (square > 0) clean = squared(clean, square, type);
         try {
           var bytes = new BoundedOutput();
           try (var output = new MemoryCacheImageOutputStream(bytes)) {
             if (!ImageIO.write(clean, format, output)) throw invalid();
           }
-          return new Sanitized(bytes.toByteArray(), contentType, width, height);
+          return new Sanitized(
+              bytes.toByteArray(), contentType, clean.getWidth(), clean.getHeight());
         } finally {
           clean.flush();
         }
       } finally {
         reader.dispose();
       }
+    }
+  }
+
+  // 한 번에 크게 줄이면 계단이 지므로 절반씩 줄인 뒤 마지막에 목표 크기로 맞춘다.
+  private static BufferedImage squared(BufferedImage source, int size, int type) {
+    int side = Math.min(source.getWidth(), source.getHeight());
+    int left = (source.getWidth() - side) / 2, top = (source.getHeight() - side) / 2;
+    BufferedImage current = source;
+    while (true) {
+      int next = side / 2 >= size ? side / 2 : size;
+      var scaled = new BufferedImage(next, next, type);
+      var graphics = scaled.createGraphics();
+      try {
+        graphics.setRenderingHint(
+            RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        graphics.drawImage(current, 0, 0, next, next, left, top, left + side, top + side, null);
+      } finally {
+        graphics.dispose();
+        current.flush();
+      }
+      current = scaled;
+      if (next == size) return current;
+      side = next;
+      left = 0;
+      top = 0;
     }
   }
 

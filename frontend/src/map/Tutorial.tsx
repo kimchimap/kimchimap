@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ExamplePins, ExampleSearch, ExampleShop } from "./ExamplePieces";
+import { SamplePins, SampleSearch, SampleShop } from "./SamplePieces";
 
 const steps: { title: string; body: string; picture: ReactNode }[] = [
   {
     title: "핀으로 국산 재료를 구분해요",
     body: "배추만, 고춧가루만, 둘 다 국산인 가게의 핀이 서로 달라요.",
-    picture: <ExamplePins />,
+    picture: <SamplePins />,
   },
   {
     title: "조건을 골라 찾아요",
     body: "국산 배추, 국산 고춧가루, 둘 다 국산 가운데 하나를 고르면 맞는 가게만 지도에 남아요.",
     picture: (
-      <ul className="example-filter">
+      <ul className="sample-filter">
         <li>국산 배추</li>
         <li>국산 고춧가루</li>
         <li className="is-selected">둘 다 국산</li>
@@ -21,12 +21,12 @@ const steps: { title: string; body: string; picture: ReactNode }[] = [
   {
     title: "가게를 누르면 근거가 보여요",
     body: "국내산으로 확인된 재료와 확인한 날, 근거를 볼 수 있어요. 마음에 드는 가게는 좋아요를 눌러 모아 두세요.",
-    picture: <ExampleShop />,
+    picture: <SampleShop />,
   },
   {
     title: "없는 가게는 제보해 주세요",
-    body: "가게 이름을 검색해 ‘이 가게 제보하기’를 누르고 원산지 표시판 사진을 올려 주세요.",
-    picture: <ExampleSearch />,
+    body: "가게 이름을 검색해 고르면 지도에 표시돼요. ‘이 가게 제보하기’를 누르고 원산지 표시판 사진을 올려 주세요.",
+    picture: <SampleSearch />,
   },
 ];
 

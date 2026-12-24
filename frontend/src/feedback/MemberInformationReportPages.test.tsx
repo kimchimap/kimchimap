@@ -14,9 +14,9 @@ import { ApiError, getRestaurant } from "../api/client";
 import { TestRouter } from "../test/router";
 import {
   MemberInformationReportDetailPage,
-  MemberInformationReportsPage,
   NewInformationReportPage,
 } from "./MemberInformationReportPages";
+import { MyPage } from "../mypage/MyPage";
 vi.mock("../auth/session", () => ({
   sessionSnapshot: vi.fn(),
   subscribeSession: () => () => {},
@@ -59,7 +59,7 @@ function show(detail = false) {
               detail ? (
                 <MemberInformationReportDetailPage />
               ) : (
-                <MemberInformationReportsPage />
+                <MyPage tab="information-reports" />
               )
             }
           />
@@ -81,7 +81,7 @@ it("내 신고 목록 상태 필터를 서버에 전달한다", async () => {
   vi.mocked(listReports).mockResolvedValue({ items: [] });
   show();
   expect(
-    await screen.findByRole("heading", { name: "내 신고" }),
+    await screen.findByRole("heading", { name: "마이페이지 내 신고" }),
   ).toBeInTheDocument();
   expect(await screen.findByText("신고한 내용이 없어요")).toBeInTheDocument();
   expect(

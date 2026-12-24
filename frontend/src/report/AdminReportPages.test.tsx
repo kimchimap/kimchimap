@@ -136,7 +136,7 @@ it("검토 대기 목록에 전체 건수와 제보 종류를 보여 주고 상�
     expect.any(AbortSignal),
   );
   expect(row).toHaveAttribute("href", "/admin/reports/new-place");
-  expect(within(row).getByText("새 위치 제보")).toBeInTheDocument();
+  expect(within(row).getByText("새 가게 제보")).toBeInTheDocument();
   expect(within(row).getByText("검토 대기")).toHaveClass("status-badge");
   expect(within(row).getByText("제보한 날 2026. 12. 9.")).toBeInTheDocument();
   expect(
@@ -243,7 +243,8 @@ it("제보 내용은 혼합을 국내산으로 보이게 하지 않고 나라 �
   };
   vi.mocked(getReport).mockResolvedValue(pending);
   show("/admin/reports/test-report");
-  expect(await screen.findByText("새 위치 제보")).toBeInTheDocument();
+  // 장소 ID가 없는 제보는 지도에서 위치만 골라 접수하던 때의 것이다.
+  expect(await screen.findByText("위치만 고른 예전 제보")).toBeInTheDocument();
   expect(screen.getByText("위치 미리보기")).toBeInTheDocument();
   expect(screen.getByText("위도 37.50000, 경도 127.00000")).toBeInTheDocument();
   const mixed = (await screen.findByRole("rowheader", { name: "고춧가루" }))

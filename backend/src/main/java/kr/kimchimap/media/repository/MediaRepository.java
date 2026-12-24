@@ -22,10 +22,11 @@ public class MediaRepository {
       int height,
       String state,
       boolean publiclyVisible,
-      Instant createdAt) {}
+      Instant createdAt,
+      String purpose) {}
 
   private static final String SELECT =
-      "SELECT id,owner_id,storage_key,content_type,sanitized_size,width,height,state,publicly_visible,created_at FROM app.media";
+      "SELECT id,owner_id,storage_key,content_type,sanitized_size,width,height,state,publicly_visible,created_at,purpose FROM app.media";
 
   // 탈퇴 뒤 보존 기간이 지난 소유자는 대기 중인 제출도 더는 사진을 붙잡지 않는다.
   private static final String OWNER_GONE =
@@ -71,11 +72,12 @@ public class MediaRepository {
       long size,
       int width,
       int height,
-      String hash) {
+      String hash,
+      String purpose) {
     jdbc.sql(
             """
-        INSERT INTO app.media(id,owner_id,storage_key,content_type,original_size,sanitized_size,width,height,content_hash)
-        VALUES (:id,:owner,:key,:type,:original,:size,:width,:height,:hash)
+        INSERT INTO app.media(id,owner_id,storage_key,content_type,original_size,sanitized_size,width,height,content_hash,purpose)
+        VALUES (:id,:owner,:key,:type,:original,:size,:width,:height,:hash,:purpose)
         """)
         .param("id", id)
         .param("owner", owner)
@@ -86,6 +88,7 @@ public class MediaRepository {
         .param("width", width)
         .param("height", height)
         .param("hash", hash)
+        .param("purpose", purpose)
         .update();
   }
 
@@ -102,6 +105,14 @@ public class MediaRepository {
           WHERE :id=ANY(review.public_media_ids) AND review.decision='APPROVED'
             AND restaurant.published AND app.has_domestic_origin(restaurant.id,CURRENT_TIMESTAMP))
         """)
+        .param("id", id)
+        .query(Boolean.class)
+        .single();
+  }
+
+  public boolean isActiveProfile(UUID id) {
+    return jdbc.sql(
+            "SELECT EXISTS(SELECT 1 FROM app.member WHERE profile_media_id=:id AND status='ACTIVE')")
         .param("id", id)
         .query(Boolean.class)
         .single();
@@ -168,6 +179,30 @@ public class MediaRepository {
 
   public void deleteMarked(UUID id) {
     jdbc.sql("DELETE FROM app.media WHERE id=:id AND state='DELETING'").param("id", id).update();
+  }
+
+  public List<Stored> unusedAvatars(int limit) {
+    return jdbc.sql(
+            SELECT
+                + """
+         m WHERE m.purpose='AVATAR' AND m.state='ATTACHED'
+          AND NOT EXISTS(SELECT 1 FROM app.member o WHERE o.profile_media_id=m.id)
+        ORDER BY m.created_at,m.id LIMIT :limit
+        """)
+        .param("limit", limit)
+        .query(Stored.class)
+        .list();
+  }
+
+  public boolean markUnusedAvatarDeleting(UUID id) {
+    return jdbc.sql(
+                """
+        UPDATE app.media m SET state='DELETING' WHERE m.id=:id AND m.purpose='AVATAR' AND m.state='ATTACHED'
+          AND NOT EXISTS(SELECT 1 FROM app.member o WHERE o.profile_media_id=m.id)
+        """)
+            .param("id", id)
+            .update()
+        == 1;
   }
 
   public List<Stored> purging(int limit) {

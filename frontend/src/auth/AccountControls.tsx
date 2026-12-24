@@ -1,7 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../api/client";
-import { MemberGate } from "./MemberGate";
 import {
   logout,
   sessionSnapshot,
@@ -12,34 +11,25 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Notice } from "../ui/Notice";
 import { StatePanel } from "../ui/StatePanel";
 
-type Action = "logout-all" | "withdraw";
-export function AccountPage() {
-  const [completed, setCompleted] = useState<Action | null>(null);
+export type AccountAction = "logout-all" | "withdraw";
+type Action = AccountAction;
+
+/** 모든 기기 로그아웃이나 탈퇴를 마친 뒤의 안내. 로그인이 풀린 뒤에도 보여야 해서 따로 둔다. */
+export function AccountDone({ action }: { action: AccountAction }) {
   return (
-    <main id="main-content">
-      <h1>계정 관리</h1>
-      {completed ? (
-        <StatePanel
-          role="status"
-          title={
-            completed === "withdraw"
-              ? "탈퇴했어요"
-              : "모든 기기에서 로그아웃했어요"
-          }
-        >
-          <Link className="button" to="/">
-            지도로 돌아가기
-          </Link>
-        </StatePanel>
-      ) : (
-        <MemberGate>
-          <AccountControls onComplete={setCompleted} />
-        </MemberGate>
-      )}
-    </main>
+    <StatePanel
+      role="status"
+      title={
+        action === "withdraw" ? "탈퇴했어요" : "모든 기기에서 로그아웃했어요"
+      }
+    >
+      <Link className="button" to="/">
+        처음으로 돌아가기
+      </Link>
+    </StatePanel>
   );
 }
-function AccountControls({
+export function AccountControls({
   onComplete,
 }: {
   onComplete: (action: Action) => void;
@@ -97,10 +87,6 @@ function AccountControls({
               탈퇴하면 모든 기기에서 로그아웃되고 이 계정으로 다시 로그인할 수
               없어요. 지금까지 남긴 제보와 공개된 원산지 근거, 검수 이력은 바로
               삭제되지 않아요.
-            </p>
-            <p className="field-help">
-              아직 개발 중인 서비스예요. 자료를 얼마나 보관할지, 삭제는 어떻게
-              요청할지는 출시 전에 정할게요.
             </p>
             <label className="check-line">
               <input

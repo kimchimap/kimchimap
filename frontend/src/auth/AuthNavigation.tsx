@@ -17,17 +17,18 @@ export function AuthNavigation() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const compact = useMediaQuery("(max-width: 640px)");
   const { signOut, signingOut, error } = useSignOut();
-  const likes = <Link to="/likes">좋아요</Link>;
-  const account = (
+  // 가입을 마치기 전에는 로그아웃만 보여 준다.
+  const signingUp = session.member?.registered === false;
+  const pages = !signingUp && (
     <>
-      <Link to="/account">계정 관리</Link>
-      <Link to="/reports">내 제보</Link>
-      <Link to="/information-reports">내 신고</Link>
+      <Link to="/rankings">랭킹</Link>
+      <Link to="/mypage">마이페이지</Link>
     </>
   );
   const rest = (
     <>
       {session.member?.role === "ADMIN" &&
+        !signingUp &&
         (compact ? (
           <details className="admin-menu">
             <summary>관리</summary>
@@ -50,21 +51,16 @@ export function AuthNavigation() {
   return (
     <nav aria-label="회원 메뉴">
       {signingOut ? (
-        <>
-          {likes}
-          <span role="status">로그아웃 중…</span>
-        </>
+        <span role="status">로그아웃 중…</span>
       ) : session.status === "authenticated" ? (
-        compact ? (
+        compact && !signingUp ? (
           <MemberMenu>
-            {account}
-            {likes}
+            {pages}
             {rest}
           </MemberMenu>
         ) : (
           <>
-            {likes}
-            {account}
+            {pages}
             {rest}
           </>
         )

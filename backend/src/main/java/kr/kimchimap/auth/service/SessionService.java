@@ -110,7 +110,10 @@ public class SessionService {
         || version != session.securityVersion()
         || version != member.securityVersion()) throw invalid();
     return new AuthenticatedMember(
-        member.id(), session.id(), session.administrator() ? member.role() : "USER");
+        member.id(),
+        session.id(),
+        session.administrator() ? member.role() : "USER",
+        member.registered());
   }
 
   public void withdraw(UUID member) {

@@ -116,8 +116,23 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                     null)
                 .statusCode())
         .isEqualTo(409);
+    var detail = memberGet("/api/v1/restaurants/" + restaurant).body();
+    assertThat(detail).contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "이용자 제보");
+    // 제보로 올라온 정보에는 제보자 닉네임이 붙고, 다른 출처의 정보에는 붙지 않는다.
+    String reporter =
+        jdbc.queryForObject("SELECT nickname FROM app.member WHERE id=?", String.class, owner.id());
+    var reporters =
+        json.readTree(detail).findValues("reporterNickname").stream()
+            .map(node -> node.isNull() ? null : node.asString())
+            .toList();
+    assertThat(reporters)
+        .containsOnlyOnce(reporter)
+        .filteredOn(java.util.Objects::nonNull)
+        .hasSize(1);
+    members.changeSecurity(owner.id(), "USER", "WITHDRAWN", "테스트 탈퇴", "test-operator");
     assertThat(memberGet("/api/v1/restaurants/" + restaurant).body())
-        .contains("SIGNBOARD_OBSERVATION", "DOMESTIC", "실제 납품");
+        .contains("SIGNBOARD_OBSERVATION")
+        .doesNotContain(reporter);
     assertThat(get("/api/v1/media/" + image + "/public").statusCode()).isEqualTo(404);
     assertThat(
             jdbc.queryForObject(
@@ -381,7 +396,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   void newLocationIsPrivateUntilReviewedAndRegistrationIsAtomic() throws Exception {
     User owner = user(false), admin = user(true);
     String name = "가상 테스트 신규 김치 " + UUID.randomUUID();
-    var body = newLocation(owner, name);
+    var body = newPlace(owner, name);
     String id = create(owner, body);
     assertThat(
             jdbc.queryForObject(
@@ -448,7 +463,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
             jdbc.queryForObject(
                 "SELECT count(*) FROM app.restaurant WHERE name=?", Integer.class, name))
         .isEqualTo(1);
-    String duplicate = create(owner, newLocation(owner, name));
+    String duplicate = create(owner, newPlace(owner, name));
     assertThat(
             request(
                     "POST",
@@ -469,7 +484,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   @Test
   void rejectsAmbiguousLocationAndNewRegistrationWithoutDomesticKimchi() throws Exception {
     User owner = user(false), admin = user(true);
-    var body = newLocation(owner, "가상 테스트 검증 " + UUID.randomUUID());
+    var body = newPlace(owner, "가상 테스트 검증 " + UUID.randomUUID());
     body.put("restaurantId", restaurant());
     assertThat(request("POST", "/api/v1/reports", owner, body, UUID.randomUUID()).statusCode())
         .isEqualTo(400);
@@ -477,6 +492,8 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     body.put(
         "newRestaurant",
         Map.of(
+            "placeId",
+            randomPlace(),
             "name",
             "가상 테스트 잘못된 좌표",
             "address",
@@ -487,7 +504,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
             37.5665));
     assertThat(request("POST", "/api/v1/reports", owner, body, UUID.randomUUID()).statusCode())
         .isEqualTo(400);
-    body = newLocation(owner, "가상 테스트 미확인 " + UUID.randomUUID());
+    body = newPlace(owner, "가상 테스트 미확인 " + UUID.randomUUID());
     body.put("claims", submission(null, null, image(owner), "UNKNOWN").get("claims"));
     String id = create(owner, body);
     var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
@@ -503,14 +520,55 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   }
 
   @Test
+  void newRestaurantIsAcceptedOnlyWhenChosenFromPlaceSearch() throws Exception {
+    User owner = user(false);
+    String name = "가상 테스트 위치만 " + UUID.randomUUID();
+    var located =
+        Map.of("name", name, "address", "테스트 서울 주소", "latitude", 37.5665, "longitude", 126.978);
+    // 지도에서 위치만 고르고 이름과 주소를 적어 보내는 제보는 받지 않는다.
+    var body = newPlace(owner, name);
+    body.put("newRestaurant", located);
+    var refused = request("POST", "/api/v1/reports", owner, body, UUID.randomUUID());
+    assertThat(refused.statusCode()).isEqualTo(400);
+    assertThat(refused.body()).contains("INVALID_REPORT");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM app.report_revision WHERE body->'newRestaurant'->>'name'=?",
+                Integer.class,
+                name))
+        .isZero();
+    // 검색으로 고른 가게로 접수한 제보를 고칠 때도 장소 ID를 뺄 수 없다.
+    String id = create(owner, newPlace(owner, name));
+    assertThat(
+            request(
+                    "PATCH",
+                    "/api/v1/reports/" + id,
+                    owner,
+                    Map.of("expectedVersion", 0, "submission", body),
+                    null)
+                .statusCode())
+        .isEqualTo(400);
+  }
+
+  @Test
   void pendingNewRestaurantCanBeCorrectedAndWithdrawnWithoutCreatingRestaurant() throws Exception {
     User owner = user(false);
-    var body = newLocation(owner, "가상 테스트 수정 전 " + UUID.randomUUID());
+    var body = newPlace(owner, "가상 테스트 수정 전 " + UUID.randomUUID());
     String id = create(owner, body);
     String name = "가상 테스트 수정 후 " + UUID.randomUUID();
     body.put(
         "newRestaurant",
-        Map.of("name", name, "address", "테스트 수정 주소", "latitude", 37.5665, "longitude", 126.978));
+        Map.of(
+            "placeId",
+            randomPlace(),
+            "name",
+            name,
+            "address",
+            "테스트 수정 주소",
+            "latitude",
+            37.5665,
+            "longitude",
+            126.978));
     assertThat(
             request(
                     "PATCH",
@@ -540,8 +598,8 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
   void concurrentNewReportsForSameRestaurantCreateOnlyOneRestaurant() throws Exception {
     User owner = user(false), admin = user(true);
     String name = "가상 테스트 등록 경합 " + UUID.randomUUID();
-    String firstId = create(owner, newLocation(owner, name)),
-        secondId = create(owner, newLocation(owner, name));
+    String firstId = create(owner, newPlace(owner, name)),
+        secondId = create(owner, newPlace(owner, name));
     var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
     decision.put("locationReviewed", true);
     var start = new CountDownLatch(1);
@@ -648,12 +706,14 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     User owner = user(false), admin = user(true);
     String name = "가상 테스트 지정 가게 " + UUID.randomUUID();
     double latitude = 34.0 + Math.random();
-    // 지도에서 위치를 찍어 등록한 가게에는 장소 ID가 없다.
-    var body = newLocation(owner, name);
-    body.put(
-        "newRestaurant",
-        Map.of("name", name, "address", "테스트 지번 주소", "latitude", latitude, "longitude", 128.1));
-    String firstId = create(owner, body);
+    // 예전에 지도에서 위치만 찍어 접수한 제보에는 장소 ID가 없다. 지금은 그렇게 접수할 수 없으므로
+    // 접수할 때와 같은 순서로 저장소에 직접 넣어 예전 제보를 만든다.
+    String firstId = locatedOnlyReport(owner, name, latitude);
+    var legacy = request("GET", "/api/v1/reports/" + firstId, owner, null, null);
+    assertThat(legacy.statusCode()).isEqualTo(200);
+    var legacyPlace =
+        json.readTree(legacy.body()).path("submission").path("newRestaurant").path("placeId");
+    assertThat(legacyPlace.isNull() || legacyPlace.isMissingNode()).isTrue();
     var decision = new java.util.HashMap<>(review("APPROVED", 0, null, List.of()));
     decision.put("locationReviewed", true);
     assertThat(
@@ -733,7 +793,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
                 .body());
     assertThat(pending.path("items").size()).isEqualTo(1);
     assertThat(pending.path("totalCount").asLong()).isEqualTo(before + 1);
-    create(owner, newLocation(owner, "가상 테스트 새 위치 가게 " + UUID.randomUUID()));
+    create(owner, newPlace(owner, "가상 테스트 새 위치 가게 " + UUID.randomUUID()));
     var mine = json.readTree(request("GET", "/api/v1/reports", owner, null, null).body());
     assertThat(mine.path("totalCount").asLong()).isEqualTo(2);
     assertThat(mine.path("items").get(0).path("newLocation").asBoolean()).isTrue();
@@ -757,7 +817,7 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
 
   private java.util.HashMap<String, Object> searchedPlace(
       User owner, String name, String place, double latitude) throws Exception {
-    var body = newLocation(owner, name);
+    var body = newPlace(owner, name);
     body.put(
         "newRestaurant",
         Map.of(
@@ -809,17 +869,61 @@ class ReportReviewIntegrationTest extends ApplicationIntegrationSupport {
     return found;
   }
 
-  private java.util.HashMap<String, Object> newLocation(User owner, String name) throws Exception {
+  private java.util.HashMap<String, Object> newPlace(User owner, String name) throws Exception {
     var body = new java.util.HashMap<>(submission(null, null, image(owner), "DOMESTIC"));
     body.remove("restaurantId");
     body.put(
         "newRestaurant",
-        Map.of("name", name, "address", "테스트 서울 주소", "latitude", 37.5665, "longitude", 126.978));
+        Map.of(
+            "placeId",
+            randomPlace(),
+            "name",
+            name,
+            "address",
+            "테스트 서울 주소",
+            "latitude",
+            37.5665,
+            "longitude",
+            126.978));
     return body;
   }
 
+  private String locatedOnlyReport(User owner, String name, double latitude) throws Exception {
+    UUID image = image(owner), report = UUID.randomUUID(), revision = UUID.randomUUID();
+    var body = new java.util.HashMap<>(submission(null, null, image, "DOMESTIC"));
+    body.remove("restaurantId");
+    body.put(
+        "newRestaurant",
+        Map.of("name", name, "address", "테스트 지번 주소", "latitude", latitude, "longitude", 128.1));
+    String stored = json.writeValueAsString(body);
+    new org.springframework.transaction.support.TransactionTemplate(transactions)
+        .executeWithoutResult(
+            status -> {
+              media.attach(owner.id(), List.of(image));
+              jdbc.update(
+                  "INSERT INTO app.report(id,owner_id,restaurant_id,current_revision_id,state) VALUES (?,?,NULL,?,'PENDING')",
+                  report,
+                  owner.id(),
+                  revision);
+              jdbc.update(
+                  "INSERT INTO app.report_revision(id,report_id,body,publication_consent,consent_version) VALUES (?,?,?::jsonb,true,'submission-v1')",
+                  revision,
+                  report,
+                  stored);
+              jdbc.update(
+                  "INSERT INTO app.report_media(revision_id,media_id) VALUES (?,?)",
+                  revision,
+                  image);
+            });
+    return report.toString();
+  }
+
+  private static String randomPlace() {
+    return String.valueOf(3_000_000_000L + (long) (Math.random() * 1_000_000_000L));
+  }
+
   private User user(boolean admin) {
-    var member = members.loginWithVerifiedKakaoSubject("test-report-" + UUID.randomUUID());
+    var member = join(members, "test-report-" + UUID.randomUUID());
     if (admin)
       members.changeSecurity(member.id(), "ADMIN", "ACTIVE", "테스트 검수자 지정", "test-operator");
     return new User(

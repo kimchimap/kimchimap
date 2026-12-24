@@ -215,6 +215,15 @@ export function restoreSession(): Promise<void> {
   return restoreFlight;
 }
 
+/** 프로필을 저장한 뒤 닉네임과 사진, 가입을 마쳤는지를 다시 읽어 화면에 알린다. */
+export async function reloadMember(): Promise<void> {
+  const epoch = generation;
+  const response = await authenticatedFetch("/api/v1/members/me");
+  const member = (await response.json()) as Member;
+  if (epoch === generation && state.status === "authenticated")
+    publish({ status: "authenticated", member });
+}
+
 /** 새 세션 쿠키를 받는 로그인을 하고, 이 탭과 다른 탭에 남은 앞선 로그인을 비운 뒤 새로 읽는다. */
 export async function adoptSession(signIn: () => Promise<void>): Promise<void> {
   await restoreFlight;

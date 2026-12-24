@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ApiError, getSystemStatus } from "../api/client";
 import { usages } from "../report/api";
+import { placeReportPath, type SearchedPlace } from "../report/place";
 import { RestaurantDetail } from "../restaurant/RestaurantDetail";
 import { MapCanvas } from "./MapCanvas";
 import { RegionSearch } from "./RegionSearch";
@@ -35,11 +36,13 @@ export function MapPage() {
   const [mode, setMode] = useState<"bounds" | "radius">("bounds");
   const [radius, setRadius] = useState(defaultRadiusMeters);
   const [filters, setFilters] = useState<Filters>(defaultKimchiFilters);
-  const [pickedLocation, setPickedLocation] = useState<Center>();
+  // 검색 결과에서 고른, 아직 지도에 없는 가게. 지도를 눌러 위치를 고르는 길은 없다.
+  const [pickedPlace, setPickedPlace] = useState<SearchedPlace>();
   const [selected, setSelected] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
   const [locating, setLocating] = useState(false);
+  const [location, setLocation] = useState<Center>();
   const [tutorial, setTutorial] = useState(() => !tutorialSeen());
   const generation = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -113,8 +116,8 @@ export function MapPage() {
     setLocationNotice("");
     returnTarget.current = "";
     setSelected("");
-    setPickedLocation(undefined);
-    setCenter({ ...next });
+    setPickedPlace(undefined);
+    setCenter({ latitude: next.latitude, longitude: next.longitude });
     setBounds(undefined);
   }
   function locate() {
@@ -130,11 +133,12 @@ export function MapPage() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         if (current !== generation.current) return;
-        moveTo({
+        const here = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-        });
-        setMode("radius");
+        };
+        moveTo(here);
+        setLocation(here);
       },
       (error) => {
         if (current !== generation.current) return;
@@ -161,7 +165,7 @@ export function MapPage() {
   return (
     <main
       id="main-content"
-      className={`map-page ${selected ? "has-selection" : ""}`}
+      className={`map-page ${selected ? "has-selection" : ""} ${pickedPlace ? "has-place" : ""}`}
     >
       <h1 className="sr-only">우리 동네 김치 지도</h1>
       <div className="map-controls">
@@ -172,10 +176,11 @@ export function MapPage() {
               moveTo(place);
               select(id);
             }}
+            onPlace={(place) => {
+              moveTo(place);
+              setPickedPlace(place);
+            }}
           />
-          <button onClick={locate} disabled={locating}>
-            {locating ? "위치 확인 중…" : "내 주변 찾기"}
-          </button>
         </div>
         <OriginFilters
           value={filters}
@@ -211,25 +216,21 @@ export function MapPage() {
             </label>
           )}
         </OriginFilters>
-        {locationNotice && (
+        {(locating || locationNotice) && (
           <p role="status" className="location-notice">
-            {locationNotice}
+            {locating ? "현재 위치를 확인하고 있어요." : locationNotice}
           </p>
         )}
-        {pickedLocation && (
-          <section aria-label="제보할 위치" className="location-notice">
-            <p>
-              이 위치에 있는 가게를 제보할까요? 가게 이름으로 검색해서 고르면
-              이름과 주소를 적지 않아도 돼요.
+        {pickedPlace && (
+          <section aria-label="검색한 가게" className="location-notice">
+            <h2>{pickedPlace.name}</h2>
+            <p className="place-address">{pickedPlace.address}</p>
+            <p className="place-note">
+              아직 지도에 없는 가게예요. 원산지 표시판 사진으로 제보할 수
+              있어요.
             </p>
-            <Link
-              to={`/reports/new?latitude=${pickedLocation.latitude}&longitude=${pickedLocation.longitude}`}
-            >
-              이 위치 제보하기
-            </Link>
-            <button onClick={() => setPickedLocation(undefined)}>
-              위치 선택 취소
-            </button>
+            <Link to={placeReportPath(pickedPlace)}>이 가게 제보하기</Link>
+            <button onClick={() => setPickedPlace(undefined)}>선택 취소</button>
           </section>
         )}
       </div>
@@ -242,14 +243,13 @@ export function MapPage() {
             if (!selected) setBounds(next);
           }}
           onSelect={(id) => {
-            setPickedLocation(undefined);
+            setPickedPlace(undefined);
             select(id);
           }}
-          onPick={(point) => {
-            setSelected("");
-            setPickedLocation(point);
-          }}
-          pickedLocation={pickedLocation}
+          picked={pickedPlace}
+          location={location}
+          locating={locating}
+          onLocate={locate}
         />
         <section
           ref={sheet}
@@ -435,10 +435,6 @@ export function MapPage() {
                   </>
                 )}
                 <div className="data-notice">
-                  <p>
-                    정보가 없다고 해서 수입산이라는 뜻은 아니에요. 원산지 정보가
-                    식품의 위생이나 안전성을 인증하는 것도 아니에요.
-                  </p>
                   <Link to="/about/data">정보 확인 기준</Link>
                   <button type="button" onClick={() => setTutorial(true)}>
                     이용 방법 다시 보기

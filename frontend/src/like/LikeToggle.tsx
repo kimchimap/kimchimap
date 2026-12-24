@@ -53,6 +53,8 @@ export function LikeToggle({
     mutationFn: (saved: boolean) => setLike(restaurantId, saved),
     onSuccess: async (_, saved) => {
       onChanged?.(saved);
+      // 수를 처음 읽는 도중에 눌렀다면 그 응답은 누르기 전 값이므로 버리고 다시 읽는다.
+      await client.cancelQueries({ queryKey: ["like-count", restaurantId] });
       await Promise.all([
         client.invalidateQueries({ queryKey: ["private", owner] }),
         client.invalidateQueries({ queryKey: ["like-count", restaurantId] }),

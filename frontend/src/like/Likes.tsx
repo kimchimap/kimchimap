@@ -5,7 +5,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { MemberGate } from "../auth/MemberGate";
 import { sessionSnapshot, subscribeSession } from "../auth/session";
 import { getLikes, setLike } from "./api";
 import { LikeToggle } from "./LikeToggle";
@@ -14,18 +13,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { StatePanel } from "../ui/StatePanel";
 import { Toast } from "../ui/Toast";
 
-export function LikesPage() {
-  return (
-    <main id="main-content">
-      <h1>내가 좋아요한 가게</h1>
-      <MemberGate signedOutTitle="좋아요를 보려면 로그인해 주세요">
-        <Likes />
-      </MemberGate>
-    </main>
-  );
-}
-
-function Likes() {
+export function Likes() {
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
   const client = useQueryClient();
   const owner = session.member?.id;

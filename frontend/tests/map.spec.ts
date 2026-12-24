@@ -204,7 +204,7 @@ test("넓은 영역·검색 실패·지역 이동과 위치 권한 거부를 안
       "찾는 범위가 너무 넓어요. 지도를 확대하거나 반경을 줄여 주세요.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "내 주변 찾기" }).click();
+  await page.getByRole("button", { name: "현재 위치 보기" }).click();
   await expect(page.getByText(/위치 권한이 꺼져 있어요/)).toBeVisible();
   fail = true;
   await page.getByLabel("기본 지역 선택").selectOption("부산");

@@ -84,22 +84,23 @@
   padding: 0;
   list-style: none;
 }
-.region-results li {
+.region-results li > button {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.region-results li > button:first-child {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   padding-inline: 8px;
   background: none;
   text-align: left;
 }
-.region-results li > button:first-child:hover {
+.region-results li > button > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.region-results li > button:hover {
   background: var(--fill);
 }
-.region-results .place-action {
+.region-results .place-tag {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -112,13 +113,6 @@
   font-weight: 700;
   text-decoration: none;
 }
-.region-results a.place-action {
-  background: var(--fill);
-  color: var(--ink);
-}
-.region-results .place-action:hover {
-  background: var(--fill-press);
-}
 .region-results small {
   display: block;
   color: var(--ink-soft);
@@ -130,42 +124,6 @@
   margin: 12px 0 0;
   padding: 0;
   border: 0;
-}
-.ingredient-filter {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 4px;
-  background: var(--fill);
-  border-radius: 16px;
-}
-.ingredient-filter button {
-  min-height: 44px;
-  padding: 8px 4px;
-  background: none;
-  border-radius: 12px;
-  color: var(--ink-soft);
-  font-size: 15px;
-}
-.ingredient-filter::before {
-  content: "";
-  position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / 3);
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: 0 1px 4px rgb(37 40 45 / 14%);
-  transform: translateX(calc(var(--selected) * 100%));
-  transition: transform var(--motion-view) var(--ease-out);
-}
-.ingredient-filter button,
-.ingredient-filter button:hover {
-  position: relative;
-  background: none;
-}
-.ingredient-filter button[aria-pressed="true"] {
-  color: var(--pepper);
-  font-weight: 700;
 }
 .more-filters summary {
   display: flex;
@@ -236,8 +194,17 @@
   border-radius: 16px;
   font-size: 14px;
 }
+.location-notice h2 {
+  margin: 0;
+  font-size: 17px;
+}
 .location-notice p {
   margin: 0 0 12px;
+}
+.location-notice .place-address {
+  margin: 2px 0 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 .location-notice a {
   display: inline-flex;
@@ -300,33 +267,61 @@
     center / cover;
   animation: skeleton-breathe 900ms ease-in-out infinite alternate;
 }
-.map-zoom {
+.map-tools {
   position: absolute;
   z-index: 2;
   top: 16px;
   right: 16px;
   display: grid;
-  justify-items: end;
+  gap: 8px;
 }
-.map-zoom button {
-  background: var(--surface);
-  box-shadow: var(--shadow);
+.map-zoom {
+  display: grid;
 }
-.map-zoom button:first-child {
-  margin-bottom: 8px;
-  border-radius: 24px;
-  font-size: 15px;
-}
-.map-zoom button:nth-child(n + 2) {
+.map-tools button {
   width: 48px;
   padding: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
   font-size: 20px;
 }
-.map-zoom button:nth-child(2) {
+.map-tools button:hover {
+  background: var(--fill);
+}
+.map-zoom button:first-child {
   border-radius: 16px 16px 0 0;
 }
-.map-zoom button:nth-child(3) {
+.map-zoom button:last-child {
   border-radius: 0 0 16px 16px;
+}
+.map-locate {
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--ink);
+}
+.map-locate svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-locate .dot {
+  fill: currentColor;
+  stroke: none;
+}
+.map-locate[aria-busy="true"] {
+  color: var(--location);
+}
+.map-locate[aria-busy="true"] svg {
+  animation: locate-pulse 1.2s ease-in-out infinite;
+}
+@keyframes locate-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 /* 카카오 로고와 모바일 시트에 가려지지 않게 아래를 띄운다. */
 .map-legend {
@@ -624,13 +619,13 @@
   }
   .sheet-expanded .map-fallback p,
   .sheet-expanded .map-legend,
-  .sheet-expanded .map-zoom {
+  .sheet-expanded .map-tools {
     display: none;
   }
   .map-fallback {
     padding: 12px 24px 36px;
   }
-  .map-zoom {
+  .map-tools {
     top: 12px;
     right: 12px;
   }
@@ -659,6 +654,19 @@
       calc(100% - 140px - var(--drag, 0px)),
       calc(100% - 140px)
     );
+  }
+  /* 검색한 가게를 골랐을 때는 지도에 선 핀이 보이도록 안내를 줄이고 목록을 낮춘다. */
+  .location-notice .place-note {
+    display: none;
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .map-pane {
+    height: calc(100% - 116px);
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .map-legend {
+    display: none;
+  }
+  .has-place .map-workspace:not(.sheet-expanded) .results-sheet {
+    height: clamp(140px, calc(140px - var(--drag, 0px)), calc(100% - 140px));
   }
   .sheet-handle {
     display: grid;

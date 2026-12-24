@@ -1,0 +1,98 @@
+/* 프로필 사진과 프로필 양식 */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--leaf-pale);
+  border-radius: 50%;
+}
+.avatar[data-size="36"] {
+  width: 36px;
+  height: 36px;
+}
+.avatar[data-size="56"] {
+  width: 56px;
+  height: 56px;
+}
+.avatar[data-size="96"] {
+  width: 96px;
+  height: 96px;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar .ingredient-icon {
+  width: 58%;
+  height: 58%;
+}
+.profile-page {
+  max-width: 560px;
+}
+.profile-page > p {
+  margin: 0 0 20px;
+  color: var(--ink-soft);
+}
+.profile-form {
+  display: grid;
+  gap: 20px;
+}
+.profile-photo {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.profile-photo > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.profile-photo button {
+  min-height: 44px;
+}
+.profile-photo p,
+.profile-form > .field-help {
+  margin: 0;
+}
+.profile-form .field {
+  display: grid;
+  gap: 8px;
+}
+.profile-form .field label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.profile-form .field input {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 500;
+}
+.profile-form .field input[aria-invalid="true"]:not([type="file"]) {
+  background-color: var(--pepper-pale);
+}
+.profile-actions {
+  display: grid;
+  gap: 8px;
+}
+.profile-actions .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+@media (min-width: 641px) {
+  .profile-actions {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+  .profile-actions > * {
+    min-width: 160px;
+  }
+}

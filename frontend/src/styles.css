@@ -14,6 +14,7 @@
   --pepper: #d93d27;
   --pepper-press: #bd301c;
   --pepper-pale: #fdeeeb;
+  --location: #2f6fed;
   --warn-pale: #fff6e0;
   --warn-deep: #8a5a00;
   --ink: #25282d;
@@ -283,10 +284,59 @@ button.text-button,
 }
 /* 카카오 로그인 버튼은 제공사 지정색을 따른다. */
 .login-button {
+  gap: 8px;
   max-width: 400px;
   margin: 28px 0 16px;
   background: #fee500;
   color: #191919;
+  font-weight: 700;
+}
+.login-button svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+/* 여럿 중 하나를 고르는 칸: 고른 칸 뒤의 흰 판이 미끄러져 옮겨 간다. */
+.segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  padding: 4px;
+  background: var(--fill);
+  border-radius: 16px;
+}
+.segments::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--count));
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgb(37 40 45 / 14%);
+  transform: translateX(calc(var(--selected) * 100%));
+  transition: transform var(--motion-view) var(--ease-out);
+}
+.segments > *,
+.segments > *:hover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 4px;
+  background: none;
+  border-radius: 12px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.segments > [aria-pressed="true"],
+.segments > [aria-current="page"] {
+  color: var(--pepper);
   font-weight: 700;
 }
 
@@ -316,13 +366,6 @@ header {
   flex: none;
   width: 28px;
   height: 28px;
-}
-.preview-label {
-  padding: 2px 8px;
-  background: var(--fill);
-  border-radius: 8px;
-  color: var(--ink-soft);
-  font-size: 12px;
 }
 header nav a,
 header nav button,
@@ -1415,21 +1458,6 @@ h1[tabindex="-1"]:focus {
   display: inline-block;
   margin-top: 8px;
 }
-.picked-location {
-  margin: 12px 0;
-  padding: 12px 16px;
-  background: var(--fill);
-  border-radius: 14px;
-}
-.picked-location dt {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-.picked-location dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 .report-form .claim-group {
   position: relative;
   margin-block: 32px 12px;
@@ -1645,9 +1673,6 @@ h1[tabindex="-1"]:focus {
   }
   .brand img {
     height: 30px;
-  }
-  .preview-label {
-    display: none;
   }
   main {
     padding: 20px 20px 48px;

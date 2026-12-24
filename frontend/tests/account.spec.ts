@@ -22,7 +22,7 @@ test("회원 탈퇴는 확인과 서버 응답 뒤에만 완료하고 세션을 
       ? route.fulfill({ status: 503, json: { code: "TEST_FAILURE" } })
       : route.fulfill({ status: 204 });
   });
-  await page.goto("/account");
+  await page.goto("/mypage/account");
   const withdraw = page.getByRole("button", { name: "회원 탈퇴", exact: true });
   await expect(withdraw).toBeDisabled();
   await page.getByRole("checkbox").check();
@@ -52,7 +52,7 @@ test("회원 탈퇴는 확인과 서버 응답 뒤에만 완료하고 세션을 
   await dialog.getByRole("button", { name: "회원 탈퇴" }).click();
   await expect(page.getByRole("heading", { name: "탈퇴했어요" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "지도로 돌아가기" }),
+    page.getByRole("link", { name: "처음으로 돌아가기" }),
   ).toBeVisible();
   await expect(
     page

@@ -46,7 +46,8 @@ public record RestaurantDetail(
       Instant approvedAt,
       Instant validFrom,
       Instant validUntil,
-      String freshness) {}
+      String freshness,
+      String reporterNickname) {}
 
   public record Component(String kind, String countryCode, String countryName, BigDecimal ratio) {}
 

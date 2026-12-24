@@ -17,10 +17,10 @@ V1은 PostGIS 확장 존재를 검증한다. V2는 업소·외부 ID·scope·식
 | designation | 제도, 외부 번호, 적용 품목·실제 기준 원문, 지정/만료/취소일, source FK |
 | publication | scope + ingredient UNIQUE, 선택 revision 또는 분쟁 상태, 결정 이유, version |
 | review/audit | 행위자, 시각, 대상, 이전/새 상태, 사유, 승인 당시 불변 snapshot |
-| member/identity | USER/ADMIN, 정지/탈퇴, provider + provider subject UNIQUE; 이메일 병합 금지 |
+| member/identity | USER/ADMIN, 정지/탈퇴, provider + provider subject UNIQUE; 이메일 병합 금지; 닉네임(대소문자 무시 UNIQUE)·프로필 사진·가입 완료 시각 |
 | restaurant_like | member + restaurant UNIQUE |
 | report/report_revision | 작성자, restaurant 후보, 상태, version, 불변 제출본, 검토 사유 |
-| media/report_media | 소유자, 무작위 키, 원본/정제 구분, 처리·공개 상태, 크기·해시, 연결 소유권 |
+| media/report_media | 소유자, 무작위 키, 원본/정제 구분, 처리·공개 상태, 크기·해시, 연결 소유권, 용도(증빙/프로필 사진) |
 | ingestion_job/checkpoint/quarantine | source, 범위, 상태, lease/fencing token, 페이지, 변경 해시, 오류·재개점 |
 | match_candidate/manual_override | 외부 레코드와 후보, 검토 상태, 관리자 정정 범위·사유·유효성 |
 
@@ -65,3 +65,10 @@ restaurant_correction은 업소·행위자·이전 버전·변경 전후 JSON �
 
 ## 비공개 사진 보존 (V19)
 media.state에 PURGING·PURGED를 추가하고 purged_at을 둔다. PURGED는 원본·정제본 파일을 지운 뒤 남기는 기록이며 purged_at은 그 상태에서만 값이 있다. 불변 report_media·information_report_media가 가리키는 행은 삭제하지 않으므로 제출본과 검토 이력의 참조가 유지된다. 삭제 후보 조회를 위해 비공개 ATTACHED·PURGING 부분 인덱스, information_report_media의 사진 참조 인덱스, member_security_history의 회원별 인덱스를 추가했다. 탈퇴 시각은 불변 보안 이력의 탈퇴 기록에서 읽고 회원 테이블에 새 열을 두지 않는다. 대상과 기간은 [보존 결정](decisions/0019-unused-resource-retention.md)에 있다.
+
+## 프로필과 랭킹 (V23)
+member에 nickname(2~12자), profile_media_id, profile_completed_at을 둔다. 닉네임이 비어 있으면 가입을 마치지 않은 계정이다. lower(nickname) 부분 유일 인덱스로 대소문자만 다른 닉네임을 막는다. 닉네임 없이는 프로필 사진을 가질 수 없고, 닉네임이 있으면 가입 완료 시각이 있어야 하며, 탈퇴한 행은 닉네임이 비어 있어야 한다. 기존 회원은 닉네임이 비어 있는 채로 남아 다음 로그인 때 정한다. 관리자 계정은 닉네임이 없어도 가입한 것으로 다룬다.
+
+media.purpose는 EVIDENCE(기본)와 AVATAR다. 프로필 사진은 원본 없이 정제본 하나만 저장하고 공개 플래그를 켤 수 없다. 회원 행이 가리키지 않는 ATTACHED 프로필 사진을 찾기 위한 부분 인덱스를 둔다.
+
+랭킹은 표를 따로 두지 않고 요청할 때 report와 report_review에서 센다. 승인 결정만 담은 report_review(created_at, report_id) 부분 인덱스를 더했다. 근거는 [결정 0029](decisions/0029-profile-mypage-ranking.md)다.
